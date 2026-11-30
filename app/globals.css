@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;      /* #F8FAFC soft grey */
+    --surface: 0 0% 100%;
+    --card: 0 0% 100%;
+    --foreground: 222 47% 11%;      /* #0F172A navy */
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --border: 214 32% 91%;          /* #E2E8F0 */
+    --ring: 221 83% 53%;            /* #2563EB */
+  }
+  .dark {
+    --background: 222 47% 7%;
+    --surface: 222 47% 9%;
+    --card: 222 44% 11%;
+    --foreground: 210 40% 96%;
+    --muted: 217 33% 15%;
+    --muted-foreground: 215 20% 65%;
+    --border: 217 33% 19%;
+    --ring: 217 91% 60%;
+  }
+  * { @apply border-border; }
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-background text-foreground; font-feature-settings: "cv11", "ss01"; }
+  ::selection { background: rgba(37, 99, 235, 0.18); }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border bg-card shadow-card; }
+  .input {
+    @apply h-10 w-full rounded-lg border bg-surface px-3 text-sm outline-none transition
+           placeholder:text-muted-foreground focus:border-electric focus:shadow-glow disabled:opacity-60;
+  }
+  .label { @apply mb-1.5 block text-xs font-medium text-muted-foreground; }
+  .table-head { @apply sticky top-0 z-10 bg-muted/80 backdrop-blur text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground; }
+  .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { @apply rounded-full bg-border; }
+}
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+  .card { box-shadow: none !important; }
+}
