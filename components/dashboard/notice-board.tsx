@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import Link from "next/link";
-import { AlertTriangle, Clock, Paintbrush, Plus, Printer, Sparkles } from "lucide-react";
+import { AlertTriangle, Clock, Paintbrush, Plus, Sparkles } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useQuery } from "@/lib/hooks";
 import { can } from "@/lib/permissions";
@@ -10,6 +10,7 @@ import { fmtDate, timeAgo } from "@/lib/format";
 import { isImage } from "@/lib/storage";
 import type { RequestOverview } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { artKindFor, jobArtSvg } from "@/lib/job-art";
 import { Button } from "@/components/ui/button";
 import { useSignedUrl } from "@/components/common/attachments";
 import { useApp } from "@/components/shell/app-context";
@@ -90,7 +91,7 @@ export function NoticeBoard({ rows, loading }: { rows: RequestOverview[]; loadin
         ) : (
           <div className="overflow-x-auto motion-safe:overflow-hidden scrollbar-thin" style={{ maskImage: FADE, WebkitMaskImage: FADE }}>
             <div className="marquee-track flex w-max gap-4 px-4 motion-safe:animate-marquee" style={{ ["--marquee-duration" as string]: duration }}>
-              {track.map((n, i) => <NoticeCard key={`${n.id}-${i}`} n={n} thumb={thumbs?.[n.id]} hidden={i >= base.length} />)}
+              {track.map((n, i) => <NoticeCard key={`${n.id}-${i}`} uid={`${n.id}-${i}`} n={n} thumb={thumbs?.[n.id]} hidden={i >= base.length} />)}
             </div>
           </div>
         )}
@@ -99,10 +100,15 @@ export function NoticeBoard({ rows, loading }: { rows: RequestOverview[]; loadin
   );
 }
 
-function NoticeCard({ n, thumb, hidden }: { n: Notice; thumb?: string; hidden: boolean }) {
+function NoticeCard({ n, thumb, hidden, uid }: { n: Notice; thumb?: string; hidden: boolean; uid: string }) {
+  const { logoUrls } = useApp();
   const url = useSignedUrl(thumb);
+  const logoUrl = n.brand_id ? logoUrls[n.brand_id] : undefined;
+  const art = useMemo(
+    () => (url ? "" : jobArtSvg({ kind: artKindFor(n.categories), color: n.brand_color, logoUrl, brandName: n.brand_name, uid })),
+    [url, n.categories, n.brand_color, n.brand_name, logoUrl, uid],
+  );
   const branding = n.branding_count > 0 && n.print_count === 0;
-  const Icon = branding ? Paintbrush : Printer;
   const color = n.brand_color ?? "#2563EB";
   return (
     <Link href={`/requests/${n.id}`} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined}
@@ -111,12 +117,10 @@ function NoticeCard({ n, thumb, hidden }: { n: Notice; thumb?: string; hidden: b
       {url ? (
         <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover/card:scale-105" loading="lazy" />
       ) : (
-        <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 75% 25%, ${color}cc, transparent 60%), linear-gradient(135deg, ${color}, #0F172A 85%)` }}>
-          <Icon className="absolute right-5 top-5 h-16 w-16 text-white/20" strokeWidth={1.4} />
-          <span className="absolute bottom-[92px] right-5 text-6xl font-black tracking-tighter text-white/15">{(n.brand_name ?? "PF").slice(0, 2).toUpperCase()}</span>
-        </div>
+        // built-in illustration for the job type, in the brand's colours with its logo
+        <div className="absolute inset-0 transition duration-500 group-hover/card:scale-105" dangerouslySetInnerHTML={{ __html: art }} />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+      <div className={cn("absolute inset-0 bg-gradient-to-t", url ? "from-black/85 via-black/35 to-black/10" : "from-black/85 via-black/10 to-transparent")} />
 
       {/* tag */}
       <div className="absolute left-3 top-3 flex gap-1.5">
