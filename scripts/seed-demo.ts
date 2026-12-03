@@ -5,7 +5,7 @@
  *
  * Creates clearly-labelled DEMO users (…@demo.printflow.test) and DEMO requests by
  * signing in as each user and calling the same workflow functions the app uses, so
- * every permission rule is exercised. Safe to re-run: existing demo users are reused,
+ * every permission rule is exercised. Includes a vehicle-branding job (no quantities). Safe to re-run: existing demo users are reused,
  * and requests are only created when no "[DEMO]" requests exist yet.
  *
  * Requires .env.local with NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -63,12 +63,6 @@ async function signIn(): Promise<Record<Key, SupabaseClient & { uid: string }>> 
   return out;
 }
 
-const SVG_PROOF = (title: string, color: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
-<rect width="1200" height="800" fill="#F8FAFC"/><rect x="60" y="60" width="1080" height="680" rx="32" fill="${color}"/>
-<circle cx="930" cy="400" r="210" fill="#ffffff" opacity="0.18"/><text x="120" y="220" font-family="Arial" font-size="40" fill="#ffffff" opacity="0.8">DEMO PRINT PROOF</text>
-<text x="120" y="330" font-family="Arial" font-weight="bold" font-size="84" fill="#ffffff">${title}</text>
-<text x="120" y="640" font-family="Arial" font-size="30" fill="#ffffff" opacity="0.85">A2 · 420 × 594 mm · CMYK · 170gsm gloss</text></svg>`;
-
 async function main() {
   console.log("PrintFlow demo seed");
   await ensureUsers();
@@ -98,27 +92,19 @@ async function main() {
   }
   const approve = async (qid: string) => must(await u.pbAdmin.rpc("decide_quotation", { p_quote: qid, p_action: "approve", p_lines: null, p_note: "Approved — demo" }), "approve");
   const items = async (reqId: string) => (await admin.from("request_items").select("id, name, quantity_required, proof_required").eq("request_id", reqId).order("line_no")).data!;
-  async function proof(reqId: string, itemId: string, title: string, color: string, approveIt: boolean) {
-    const path = `requests/${reqId}/${crypto.randomUUID()}/demo-proof.svg`;
-    must(await u.gfProd.storage.from("printflow-files").upload(path, new Blob([SVG_PROOF(title, color)], { type: "image/svg+xml" }), { contentType: "image/svg+xml" }), "upload proof");
-    const pv = must(await u.gfProd.from("proof_versions").insert({ request_id: reqId, item_id: itemId, storage_path: path, file_name: "demo-proof.svg", mime_type: "image/svg+xml", notes: "Demo proof" }).select("id").single(), "proof");
-    if (approveIt) must(await u.pbAdmin.rpc("decide_proof", { p_proof: pv.id, p_decision: "approved", p_note: null }), "approve proof");
-    return pv.id as string;
-  }
   const progress = async (itemId: string, stage: string, printed: number, qc: number, rej: number, ready: number, note?: string) =>
     must(await u.gfProd.rpc("record_production_progress", { p_item: itemId, p_stage: stage, p_printed: printed, p_qc_passed: qc, p_rejected: rej, p_ready: ready, p_note: note ?? null, p_is_challenge: false }), "progress");
   const comment = async (who: SupabaseClient, reqId: string, body: string, visibility = "shared") => must(await who.from("comments").insert({ request_id: reqId, body, visibility, author_id: (who as unknown as { uid: string }).uid, company_id: null }), "comment");
 
   // 1. Completed, invoiced and fully paid (USD)
   const r1 = await request(u.pbReq, { title: "[DEMO] Fizzi summer activation POS", brand_id: brand("Fizzi"), required_by: day(5), priority: "high", campaign: "Fizzi Summer 2026", delivery_location: "Harare depot", department: "Marketing" },
-    [{ name: "A2 Posters", quantity_required: 500, uom: "units", category_id: cat("Posters"), width: 420, height: 594, dim_unit: "mm", material: "170gsm gloss", colour_spec: "CMYK", proof_required: true },
+    [{ name: "A2 Posters", quantity_required: 500, uom: "units", category_id: cat("Posters"), width: 420, height: 594, dim_unit: "mm", material: "170gsm gloss", colour_spec: "CMYK", proof_required: false },
      { name: "Wobblers", quantity_required: 1000, uom: "units", category_id: cat("Wobblers"), material: "PVC 0.5mm", proof_required: false }]);
   await comment(u.pbReq, r1, "Please prioritise the Fizzi posters. They are required for Friday's activation.");
   await comment(u.gfAdmin, r1, "Confirmed. Printing has started, and the posters are expected to be ready on Thursday.");
   const q1 = await quote(r1, "USD", [2.2, 0.35], [{ charge_type: "transportation", amount: 40, description: "Delivery to Harare depot" }]);
   await approve(q1);
   const i1 = await items(r1);
-  await proof(r1, i1[0]!.id, "FIZZI SUMMER", "#EF4444", true);
   await progress(i1[0]!.id, "ready_for_dispatch", 520, 500, 20, 500, "20 rejected for colour banding");
   await progress(i1[1]!.id, "ready_for_dispatch", 1000, 1000, 0, 1000);
   const d1 = must(await u.gfProd.rpc("create_delivery", { p_request: r1, p_note_number: "DN-DEMO-001", p_dispatch_date: day(-1), p_expected_date: day(0), p_location: null, p_remarks: "Demo delivery",
@@ -139,37 +125,35 @@ async function main() {
   const inv2 = must(await u.gfAdmin.from("invoices").insert({ request_id: r2, invoice_number: "GIR-DEMO-1002", invoice_date: day(0), amount: 500, currency: "USD", due_date: day(14), payment_terms: "14 days", created_by: u.gfAdmin.uid }).select("id").single(), "invoice 2");
   must(await u.pbFin.rpc("record_payment", { p_date: day(0), p_amount: 200, p_currency: "USD", p_reference: "EFT-DEMO-2", p_method: "RTGS", p_notes: null, p_allocations: [{ invoice_id: inv2.id, amount: 200 }] }), "payment 2");
 
-  // 3. In production with approved proof (USD)
+  // 3. In production (USD)
   const r3 = await request(u.pbAdmin, { title: "[DEMO] Juice2Go pull-up banners", brand_id: brand("Juice2Go"), required_by: day(12), priority: "medium", campaign: "Back to School", delivery_location: "Harare depot" },
-    [{ name: "Pull-up banners 850×2000", quantity_required: 12, uom: "units", category_id: cat("Pull-Up Banners"), width: 850, height: 2000, dim_unit: "mm", material: "Blockout PET", proof_required: true }]);
+    [{ name: "Pull-up banners 850×2000", quantity_required: 12, uom: "units", category_id: cat("Pull-Up Banners"), width: 850, height: 2000, dim_unit: "mm", material: "Blockout PET", proof_required: false }]);
   const q3 = await quote(r3, "USD", [95]);
   await approve(q3);
   const i3 = await items(r3);
-  await proof(r3, i3[0]!.id, "JUICE2GO", "#F97316", true);
   await progress(i3[0]!.id, "printing_in_progress", 6, 0, 0, 0, "Half the run printed");
 
   // 4. Quotation awaiting approval (ZiG)
   const r4 = await request(u.pbReq, { title: "[DEMO] H2GO cooler box branding", brand_id: brand("H2GO"), required_by: day(20), priority: "low", campaign: "Hydration Drive", delivery_location: "Mutare outlets" },
-    [{ name: "Cooler box wraps", quantity_required: 40, uom: "units", category_id: cat("Cooler Box Branding"), material: "Vinyl", installation: "Installed on site", proof_required: true }]);
+    [{ name: "Cooler box wraps", quantity_required: 40, uom: "units", category_id: cat("Cooler Box Branding"), material: "Vinyl", installation: "Installed on site", proof_required: false }]);
   await quote(r4, "ZiG", [1450], [{ charge_type: "installation", amount: 3000, description: "On-site application" }]);
 
   // 5. Urgent and overdue, awaiting quotation
   await request(u.pbAdmin, { title: "[DEMO] Activ8 sports event banners", brand_id: brand("Activ8"), required_by: day(-1), priority: "urgent", campaign: "Activ8 Marathon", delivery_location: "National Sports Stadium" },
-    [{ name: "PVC banners 3×1m", quantity_required: 20, uom: "units", category_id: cat("Banners"), width: 3, height: 1, dim_unit: "m", proof_required: true },
-     { name: "Feather flags", quantity_required: 10, uom: "units", category_id: cat("Flags"), proof_required: true }]);
+    [{ name: "PVC banners 3×1m", quantity_required: 20, uom: "units", category_id: cat("Banners"), width: 3, height: 1, dim_unit: "m", proof_required: false },
+     { name: "Feather flags", quantity_required: 10, uom: "units", category_id: cat("Flags"), proof_required: false }]);
 
-  // 6. Awaiting proof approval, with a pinned comment
-  const r6 = await request(u.pbAdmin, { title: "[DEMO] Corporate business cards", brand_id: brand("Probottlers Corporate / Internal"), required_by: day(6), priority: "medium", delivery_location: "Head office" },
-    [{ name: "Business cards — sales team", quantity_required: 2000, uom: "units", category_id: cat("Business Cards"), width: 90, height: 55, dim_unit: "mm", material: "350gsm matt", lamination: "Matt", proof_required: true }]);
-  const q6 = await quote(r6, "USD", [0.06]);
+  // 6. Vehicle branding job: approved and Ready for Branding (no quantities)
+  const r6 = await request(u.pbReq, { title: "[DEMO] Fizzi delivery truck rebranding", brand_id: brand("Fizzi"), required_by: day(6), priority: "high", campaign: "Fizzi Summer 2026", delivery_location: "Harare depot" },
+    [{ name: "Isuzu truck full wrap", category_id: cat("Vehicle Branding"), quantity_required: 1, vehicle_registration: "AEZ 1234", vehicle_description: "Isuzu NPR 4-ton, white", branding_site: "Giraffe workshop", scheduled_for: day(2), special_instructions: "Remove old decals; full wrap including tailgate" }]);
+  const q6 = await quote(r6, "USD", [850]);
   await approve(q6);
   const i6 = await items(r6);
-  const pv6 = await proof(r6, i6[0]!.id, "PROBOTTLERS", "#0F172A", false);
-  must(await u.pbReq.from("pinned_feedback").insert({ proof_version_id: pv6, x_pct: 42, y_pct: 38, body: "Please adjust the blue colour to match the approved brand guidelines." }), "pin");
+  must(await u.gfProd.rpc("record_branding_progress", { p_item: i6[0]!.id, p_stage: "ready_for_branding", p_note: "Booked for the workshop", p_scheduled_for: day(2) }), "branding date");
 
   // 7. Draft
   await request(u.pbReq, { title: "[DEMO] Ballyhouse branded merchandise", brand_id: brand("Ballyhouse"), required_by: day(30), priority: "low", campaign: "Festive season" },
-    [{ name: "Branded caps", quantity_required: 150, uom: "units", category_id: cat("Caps"), proof_required: true }], false);
+    [{ name: "Branded caps", quantity_required: 150, uom: "units", category_id: cat("Caps"), proof_required: false }], false);
 
   console.log("\nDone. Demo users (password:", PASSWORD + "):");
   USERS.forEach((x) => console.log(`  ${x.role.padEnd(14)} ${x.email}`));

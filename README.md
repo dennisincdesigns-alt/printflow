@@ -13,7 +13,7 @@ PrintFlow is the printing request, production tracking and cost management platf
 | Area | Where |
 |---|---|
 | Database schema, workflow functions, RLS, views, storage, realtime | `supabase/migrations/*.sql` |
-| The same migrations combined into one file for the Supabase SQL editor | `supabase/all_migrations.sql` |
+| Ready-to-paste files for the Supabase SQL editor (fresh install, or updating an existing install) | `supabase/sql-editor/` |
 | Database test suite (end-to-end workflow and permissions) | `supabase/tests/` |
 | Demonstration data (clearly labelled `[DEMO]`) | `scripts/seed-demo.ts` |
 | App pages | `app/(app)/…` |
@@ -25,8 +25,11 @@ PrintFlow is the printing request, production tracking and cost management platf
 - **Roles:** Probottlers Administrator, Requester and Finance; Giraffe Administrator and Production Team. Each role sees only the navigation it can use, and the **database** enforces every permission (see §6).
 - **Requests:** a multi-section form with unlimited items and full print specifications. You can drag and drop artwork and reference files (with upload progress), bulk-paste items from Excel, save drafts (also auto-saved in the browser), use recurring templates, or duplicate earlier requests. IDs follow `PR-2026-0001` and restart each year (Africa/Harare time).
 - **Quotations:** Giraffe enters an itemised quotation (unit cost, discount, tax per line, plus transport, installation, setup, finishing and other charges). Totals are calculated by the database. Probottlers can approve, partially approve line by line, reject, or request a revision. Approved prices are **locked**, and any later change creates a new version that needs approval. You can compare versions and attach the official PDF.
-- **Production:** every item has its own status and quantities (printed, passed QC, rejected, ready, delivered, accepted, outstanding). Production % and delivery % are tracked separately, and rejected units never count as complete. Giraffe can add photos and report challenges. A request can't move to *Completed* while items are outstanding, unless a Probottlers admin formally closes the balance.
-- **Proofs:** proofs are versioned, with zoom, side-by-side comparison and **pinned comments** placed directly on the proof. Proof approval is required before printing when the item is flagged for it.
+- **Two kinds of items**, decided by the category:
+  - **Printing items** (posters, labels, banners…) track quantities: printed, passed QC, rejected, ready, delivered, accepted, outstanding.
+  - **Branding jobs** (e.g. **Vehicle Branding**) have no quantities or sizes. The form asks for the vehicle/asset, where and when, and the requirements. After the quotation is approved the job goes to **Ready for Branding → Branding in Progress → Branding Completed**, and Probottlers **signs it off** (or sends it back for rework) instead of confirming a delivery. Admins choose which categories are branding jobs under *Settings → Workspace & categories*.
+- **No print proofs:** approved items go straight to production or branding.
+- **Production:** every item has its own status. Production % and delivery % are tracked separately, and rejected units never count as complete. Giraffe can add photos and report challenges. A request can't move to *Completed* while items are outstanding, unless a Probottlers admin formally closes the balance.
 - **Comments:** real-time threads with replies, @mentions, attachments, resolve and reopen, and unread markers. A shared channel is visible to both companies, and each company also has its own internal notes channel.
 - **Deliveries:** multiple partial deliveries per request, each with a delivery note, photos, and accepted, damaged and missing quantities on receipt.
 - **Invoices and payments:** an invoice that would push the total above the approved amount is flagged for review automatically. Partial and multi-invoice payment allocation, disputes, and void with reason are supported. Payments can never be edited.
@@ -38,9 +41,20 @@ PrintFlow is the printing request, production tracking and cost management platf
 ## 2. Set up Supabase
 
 1. Create a project at [supabase.com](https://supabase.com). Choose the region closest to your users. For Zimbabwe, the closest region is Johannesburg (`af-south-1`) if your plan offers it.
-2. **Run the database migrations.** Use either option:
-   - **SQL editor:** open *SQL Editor → New query*, paste all of `supabase/all_migrations.sql` and click **Run**.
+2. **Run the database setup.** Use either option:
+   - **SQL editor:** open *SQL Editor → New query*, paste all of `supabase/sql-editor/fresh_install_part1.sql` and click **Run**. Then open a **new** query, paste `fresh_install_part2.sql` and click **Run**. They must be two separate runs: Postgres can't use new status values in the same run that creates them.
    - **Supabase CLI:** `supabase link --project-ref <ref>` and then `supabase db push`.
+
+### Updating an existing PrintFlow database (December 2026 update)
+If PrintFlow is already live, **don't** run the fresh-install files. In the SQL editor run, as two separate queries:
+1. `supabase/sql-editor/UPDATE_step1_new_statuses.sql`
+2. `supabase/sql-editor/UPDATE_step2_simplified_workflow.sql`
+
+This keeps all existing data and:
+- releases anything that was waiting for a print proof
+- turns existing Vehicle Branding items into branding jobs, mapping "Printing in Progress" to "Branding in Progress" (only items with nothing delivered yet)
+
+Then deploy the new code.
 3. **Authentication → Providers → Email:** keep it enabled. Under **Authentication → Sign In / Providers**, turn **off "Allow new users to sign up"**. Accounts are invitation-only, and roles come only from administrator invitations.
 4. **Authentication → URL Configuration:**
    - *Site URL*: your Vercel URL, for example `https://printflow.yourcompany.com`
@@ -114,7 +128,7 @@ This creates five demo users at `@demo.printflow.test`, one per role, with the p
 - in production
 - quotation awaiting approval (in ZiG)
 - urgent and overdue
-- proof awaiting approval, with a pinned comment
+- vehicle branding job, Ready for Branding
 - draft
 
 The script signs in as each user and goes through the real workflow functions, so it also works as a smoke test of permissions. **Don't run it against production**, or delete the demo users afterwards.
@@ -130,7 +144,7 @@ Permissions are enforced **in PostgreSQL**, not just by hiding buttons:
   - Pricing is visible only to Giraffe admins, Probottlers admins and finance, and a requester for their own requests. Production staff never see prices.
   - Invoices and payments are restricted to finance roles.
   - Internal comments, internal files and activity entries are visible only to their own company.
-- **Workflow functions** (`submit_request`, `create_quotation`, `submit_quotation`, `decide_quotation`, `decide_proof`, `record_production_progress`, `create_delivery`, `confirm_delivery_receipt`, `close_item_balance`, `record_payment`, …) check the caller's role and the current state before changing anything.
+- **Workflow functions** (`submit_request`, `create_quotation`, `submit_quotation`, `decide_quotation`, `record_production_progress`, `record_branding_progress`, `sign_off_branding`, `create_delivery`, `confirm_delivery_receipt`, `close_item_balance`, `record_payment`, …) check the caller's role and the current state before changing anything.
 - **Guard triggers** stop direct writes to protected columns such as status, quantities, totals and requester. Locked records include approved quotations, paid invoices, completed requests, payments, deliveries and audit logs. Changes to these happen only through the functions above.
 - **Roles come only from invitations.** A self-registered account (if sign-ups were ever re-enabled) is created *inactive* with no role.
 - Internal helper functions can't be called by clients. Execute rights are granted only to the intended RPCs.
@@ -148,10 +162,11 @@ The sheet has one row per **approved line of the live approved quotation version
 
 ## 7. Tests
 
-`supabase/tests` contains about 95 assertions run against a real PostgreSQL 15+/16 instance. They cover:
+`supabase/tests` contains about 230 assertions run against a real PostgreSQL 15+/16 instance, on a fresh install and on an upgrade of a database that already holds v1 data. They cover:
 
 - the full workflow across separate Probottlers and Giraffe accounts
-- revised quotations, rejected proofs, partial approval and partial deliveries
+- revised quotations, partial approval and partial deliveries
+- branding jobs: no quantities, Ready for Branding → in progress → completed → sign-off or rework, mixed print + branding requests, Kanban moves
 - formal balance closure and overdue requests
 - partial and over-invoicing, partial payments, and multiple currencies
 - RLS isolation, plus attempts to bypass locks, forge statuses or call internal functions
@@ -167,9 +182,10 @@ cd supabase && ./tests/run_tests.sh
 ```
 Probottlers submits request ─▶ Giraffe acknowledges / prepares itemised quotation ─▶ submits
   ─▶ Probottlers approves (all / per line) · rejects · requests revision   [prices lock]
-  ─▶ Giraffe uploads proof ─▶ Probottlers approves / requests corrections (pinned comments)
-  ─▶ Giraffe records production (printing → finishing → QC → ready for dispatch)
-  ─▶ Giraffe records delivery(ies) ─▶ Probottlers confirms receipt (accepted / damaged / missing)
+  ─▶ Printing items: Giraffe records production (printing → finishing → QC → ready for dispatch)
+        ─▶ Giraffe records delivery(ies) ─▶ Probottlers confirms receipt (accepted / damaged / missing)
+  ─▶ Branding jobs: Ready for Branding ─▶ Branding in Progress ─▶ Branding Completed
+        ─▶ Probottlers signs off (or requests rework)
   ─▶ Giraffe uploads invoice (flagged if above approved) ─▶ Probottlers records payment(s)
   ─▶ Consolidated cost sheet, dashboard and reports update in real time
 ```
