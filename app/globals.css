@@ -41,6 +41,9 @@
   .scrollbar-thin::-webkit-scrollbar-thumb { @apply rounded-full bg-border; }
 }
 
+/* Notice board: pause the scrolling strip on hover / keyboard focus */
+.marquee-track:hover, .marquee-track:focus-within { animation-play-state: paused; }
+
 @media print {
   aside, header, .no-print { display: none !important; }
   main { padding: 0 !important; }

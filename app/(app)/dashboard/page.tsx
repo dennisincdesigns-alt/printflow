@@ -2,23 +2,23 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import {
-  AlertOctagon, CheckCircle2, ClipboardList, Clock, CircleDollarSign, Factory, FileClock, Hourglass, PackageOpen, Paintbrush, Plus, ThumbsUp, Truck, Wallet,
+  AlertOctagon, CheckCircle2, ClipboardList, Clock, CircleDollarSign, Factory, FileClock, Hourglass, PackageOpen, Paintbrush, ThumbsUp, Truck, Wallet,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { loadOverview } from "@/lib/data";
 import { useQuery, useRealtime } from "@/lib/hooks";
 import { can } from "@/lib/permissions";
 import { QUICK_FILTERS } from "@/lib/request-filters";
-import { PRIORITY, WELCOME } from "@/lib/constants";
+import { PRIORITY } from "@/lib/constants";
 import { fmtDate, fmtMoney, fmtNum, monthKey, monthLabel, todayHarare, addDays } from "@/lib/format";
 import type { ActivityLog, FinanceSummary, Priority, RequestOverview } from "@/lib/types";
-import { Button } from "@/components/ui/button";
 import { Card, CardHeader, EmptyState, Skeleton } from "@/components/ui/primitives";
 import { StatCard } from "@/components/common/stat-card";
 import { BrandDot, DeadlineChip, PriorityBadge, StatusBadge } from "@/components/common/badges";
 import { ActivityFeed } from "@/components/common/activity-feed";
 import { BarsChart, LinesChart, NoData } from "@/components/charts/charts";
 import { useApp } from "@/components/shell/app-context";
+import { NoticeBoard } from "@/components/dashboard/notice-board";
 
 function last12Months() {
   const out: string[] = [];
@@ -88,21 +88,10 @@ export default function Dashboard() {
     .sort((a, b) => a.required_by!.localeCompare(b.required_by!)).slice(0, 7);
   const pendingQuotes = live.filter((r) => r.open_quote_status === "submitted");
   const requestNumbers = Object.fromEntries(rows.map((r) => [r.id, { number: r.request_number }]));
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Harare", hour: "numeric", hour12: false }).format(new Date()));
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl bg-navy p-6 text-white sm:p-8">
-        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-electric/40 blur-3xl" />
-        <div className="absolute -bottom-24 right-40 h-56 w-56 rounded-full bg-violet/40 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <p className="text-sm text-sky-200">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {me.full_name.split(" ")[0]}</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{WELCOME}</h1>
-          </div>
-          {can.createRequest(me.role) && <Link href="/requests/new"><Button className="bg-white text-navy hover:bg-slate-100"><Plus className="h-4 w-4" />New printing request</Button></Link>}
-        </div>
-      </div>
+      <NoticeBoard rows={data?.rows ?? []} loading={loading} />
 
       {loading ? <div className="grid grid-cols-2 gap-4 md:grid-cols-5">{Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="h-32" />)}</div> : (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">

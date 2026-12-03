@@ -30,8 +30,9 @@ const config: Config = {
       },
       keyframes: {
         shimmer: { "100%": { transform: "translateX(100%)" } },
+        marquee: { from: { transform: "translateX(0)" }, to: { transform: "translateX(-50%)" } },
       },
-      animation: { shimmer: "shimmer 1.6s infinite" },
+      animation: { shimmer: "shimmer 1.6s infinite", marquee: "marquee var(--marquee-duration, 60s) linear infinite" },
     },
   },
   plugins: [animate],
