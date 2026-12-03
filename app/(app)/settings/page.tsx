@@ -111,6 +111,10 @@ function WorkspaceSettings() {
     const { error } = await supabaseBrowser().from("print_categories").update({ is_active }).eq("id", id);
     if (error) toast.error(errorMessage(error)); else reloadRefs();
   };
+  const setType = async (id: string, job_type: string) => {
+    const { error } = await supabaseBrowser().from("print_categories").update({ job_type }).eq("id", id);
+    if (error) toast.error(errorMessage(error)); else { toast.success("Category type updated"); reloadRefs(); }
+  };
   const logo = async (file: File) => {
     try {
       const path = await uploadWithProgress(folderPath("brands", file.name), file);
@@ -135,8 +139,16 @@ function WorkspaceSettings() {
         <CardHeader title="Printing categories" subtitle={`${categories.filter((c) => c.is_active).length} active`} />
         <div className="p-5">
           <div className="mb-4 flex gap-2"><Input placeholder="New category name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} /><Button onClick={addCategory}><Plus className="h-4 w-4" />Add</Button></div>
-          <div className="grid max-h-[420px] gap-1.5 overflow-y-auto sm:grid-cols-2 scrollbar-thin">
-            {categories.map((c) => <Checkbox key={c.id} className="rounded-lg border px-3 py-2" label={c.name} checked={c.is_active} onChange={(e) => toggle(c.id, e.target.checked)} />)}
+          <p className="mb-2 text-xs text-muted-foreground"><b>Branding</b> categories (e.g. Vehicle Branding) use the simple branding form: no quantities, Ready for Branding → Branding in Progress → sign-off. Changing a type only affects new items.</p>
+          <div className="max-h-[460px] space-y-1.5 overflow-y-auto scrollbar-thin">
+            {categories.map((c) => (
+              <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5">
+                <Checkbox label={c.name} checked={c.is_active} onChange={(e) => toggle(c.id, e.target.checked)} />
+                <Select className="h-8 w-36 text-xs" value={c.job_type} disabled={!can.manageCategories(me.role)} onChange={(e) => setType(c.id, e.target.value)}>
+                  <option value="print">Printing</option><option value="branding">Branding job</option>
+                </Select>
+              </div>
+            ))}
           </div>
           {!can.manageCategories(me.role) && <p className="mt-2 text-xs text-muted-foreground">Read-only.</p>}
         </div>

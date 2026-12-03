@@ -13,7 +13,6 @@ import { ProductionTimeline } from "@/components/request-detail/timeline";
 import { InfoPanel } from "@/components/request-detail/info-panel";
 import { OverviewTab } from "@/components/request-detail/overview-tab";
 import { ItemsTab } from "@/components/request-detail/items-tab";
-import { ProofsTab } from "@/components/request-detail/proofs-tab";
 import { QuotationsTab } from "@/components/request-detail/quotations-tab";
 import { CommentsPanel } from "@/components/request-detail/comments";
 import { DeliveriesTab } from "@/components/request-detail/deliveries-tab";
@@ -22,14 +21,16 @@ import { AttachmentList } from "@/components/common/attachments";
 import { InvoiceTable } from "@/components/finance/invoice-table";
 import { InvoiceDialog, PaymentDialog } from "@/components/finance/finance-dialogs";
 
-type Tab = "overview" | "items" | "proofs" | "quotations" | "comments" | "deliveries" | "invoices" | "activity";
+// old notification links used ?tab=proofs
+const norm = (t: string | null) => (t === "proofs" ? "artwork" : t) as Tab | null;
+type Tab = "overview" | "items" | "artwork" | "quotations" | "comments" | "deliveries" | "invoices" | "activity";
 
 function RequestPage({ id }: { id: string }) {
   const { me } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [tab, setTabState] = useState<Tab>((params.get("tab") as Tab) ?? "overview");
+  const [tab, setTabState] = useState<Tab>(norm(params.get("tab")) ?? "overview");
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [payFor, setPayFor] = useState<string | null>(null);
   const finance = can.viewFinance(me.role);
@@ -39,18 +40,21 @@ function RequestPage({ id }: { id: string }) {
     setTabState(t as Tab);
     router.replace(`${pathname}?tab=${t}`, { scroll: false });
   };
-  useEffect(() => { const t = params.get("tab") as Tab | null; if (t) setTabState(t); }, [params]);
+  useEffect(() => { const t = norm(params.get("tab")); if (t) setTabState(t); }, [params]);
 
   if (loading && !data) return <div className="space-y-4"><Skeleton className="h-20" /><Skeleton className="h-16" /><div className="grid gap-4 xl:grid-cols-[300px_1fr_380px]"><Skeleton className="h-96" /><Skeleton className="h-96" /><Skeleton className="h-96" /></div></div>;
   if (!data) return <Card><EmptyState title="Request not found" body="It may have been deleted, or you don't have access to it." /></Card>;
 
-  const pendingProofs = data.proofs.filter((p) => p.status === "pending").length;
+  const artwork = data.files.filter((f) => ["artwork", "reference"].includes(f.kind) && !f.comment_id);
   const photos = data.files.filter((f) => f.kind === "production_photo");
+  const active = data.items.filter((i) => !i.is_cancelled);
+  const hasBranding = active.some((i) => i.job_type === "branding");
+  const hasPrint = active.some((i) => i.job_type !== "branding") || !active.length;
 
   return (
     <div>
       <RequestHeader data={data} reload={reload} onTab={setTab} />
-      <Card className="mb-5 px-5 py-4"><ProductionTimeline status={data.request.status} holdFrom={data.request.hold_from_status} activity={[...data.activity].reverse()} /></Card>
+      <Card className="mb-5 px-5 py-4"><ProductionTimeline status={data.request.status} holdFrom={data.request.hold_from_status} activity={[...data.activity].reverse()} hasPrint={hasPrint} hasBranding={hasBranding} /></Card>
 
       <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)_400px]">
         <div className="order-2 xl:order-1"><InfoPanel data={data} /></div>
@@ -59,7 +63,7 @@ function RequestPage({ id }: { id: string }) {
           <Tabs className="mb-4" value={tab} onChange={setTab} tabs={[
             { value: "overview", label: "Overview" },
             { value: "items", label: "Printing Items", count: data.items.length },
-            { value: "proofs", label: "Artwork & Proofs", count: pendingProofs },
+            { value: "artwork", label: "Artwork & Files", count: artwork.length },
             { value: "quotations", label: "Quotations", hidden: !can.viewQuotations(me.role) || (me.role === "pb_requester" && data.request.requested_by !== me.id) },
             { value: "comments", label: "Comments", count: data.overview.unread_count },
             { value: "deliveries", label: "Deliveries", count: data.deliveries.length },
@@ -71,7 +75,18 @@ function RequestPage({ id }: { id: string }) {
             <ItemsTab data={data} reload={reload} />
             {photos.length > 0 && <Card className="mt-4 p-5"><p className="text-sm font-semibold">Production photographs</p><AttachmentList files={photos} grid /></Card>}
           </>}
-          {tab === "proofs" && <ProofsTab data={data} reload={reload} />}
+          {tab === "artwork" && (
+            <Card className="p-5">
+              {artwork.length === 0 ? <EmptyState title="No artwork attached" body="Artwork and reference files added on the request form appear here." /> : (
+                <div className="space-y-6">
+                  {[...data.items.map((i) => ({ key: i.id, title: i.name })), { key: "", title: "General files" }].map((g) => {
+                    const files = artwork.filter((f) => (f.item_id ?? "") === g.key);
+                    return files.length ? <div key={g.key || "general"}><p className="text-sm font-semibold">{g.title}</p><AttachmentList files={files} grid /></div> : null;
+                  })}
+                </div>
+              )}
+            </Card>
+          )}
           {tab === "quotations" && <QuotationsTab data={data} reload={reload} />}
           {tab === "comments" && <Card className="overflow-hidden"><CommentsPanel requestId={id} items={data.items} /></Card>}
           {tab === "deliveries" && <DeliveriesTab data={data} reload={reload} />}

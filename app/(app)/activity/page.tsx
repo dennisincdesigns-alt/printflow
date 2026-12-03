@@ -34,7 +34,7 @@ export default function AuditPage() {
           rows.map((l) => [fmtDateTime(l.created_at), people[l.actor_id ?? ""]?.full_name ?? "System", l.request_id ? data?.reqs[l.request_id]?.number : "", l.entity, describe(l), l.from_status, l.to_status, JSON.stringify(l.details)]))}><Download className="h-3.5 w-3.5" />CSV</Button>} />
       <div className="mb-4 flex flex-wrap gap-2">
         <Select className="w-44" value={entity} onChange={(e) => setEntity(e.target.value)}>
-          <option value="">All records</option>{["request", "item", "quotation", "proof", "production", "delivery", "invoice", "payment", "user"].map((x) => <option key={x} value={x}>{x}</option>)}
+          <option value="">All records</option>{["request", "item", "quotation", "production", "delivery", "invoice", "payment", "user"].map((x) => <option key={x} value={x}>{x}</option>)}
         </Select>
         <Select className="w-52" value={actor} onChange={(e) => setActor(e.target.value)}>
           <option value="">Everyone</option>{Object.values(people).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}

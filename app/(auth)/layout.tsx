@@ -10,7 +10,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="relative max-w-md">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300">Probottlers × Giraffe</p>
           <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight">Printing requests, production and costs — in one flow.</h1>
-          <p className="mt-4 text-slate-300">Submit artwork, approve quotations and proofs, follow every print run and keep a live consolidated cost sheet.</p>
+          <p className="mt-4 text-slate-300">Submit artwork, approve quotations, follow every print run and branding job and keep a live consolidated cost sheet.</p>
           <div className="mt-10 grid grid-cols-3 gap-3 text-sm">
             {["Itemised quotes", "Proof approval", "Live cost sheet"].map((t) => (
               <div key={t} className="rounded-xl border border-white/10 bg-white/5 px-3 py-3 backdrop-blur">{t}</div>

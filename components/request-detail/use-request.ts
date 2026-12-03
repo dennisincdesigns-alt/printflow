@@ -54,7 +54,6 @@ export function useRequest(id: string, financeVisible: boolean) {
   useRealtime(`req-${id}`, [
     { table: "printing_requests", filter: `id=eq.${id}` },
     { table: "request_items", filter: `request_id=eq.${id}` },
-    { table: "proof_versions", filter: `request_id=eq.${id}` },
     { table: "quotations", filter: `request_id=eq.${id}` },
     { table: "production_updates", filter: `request_id=eq.${id}` },
     { table: "deliveries", filter: `request_id=eq.${id}` },

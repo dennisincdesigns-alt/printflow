@@ -5,9 +5,10 @@ export type Priority = "urgent" | "high" | "medium" | "low";
 export type Visibility = "shared" | "probottlers_internal" | "giraffe_internal";
 export type RequestStatus =
   | "draft" | "request_submitted" | "awaiting_quotation" | "quotation_submitted" | "awaiting_cost_approval"
-  | "quotation_approved" | "awaiting_proof_approval" | "ready_for_production" | "printing_in_progress"
-  | "finishing" | "quality_control" | "ready_for_dispatch" | "partially_delivered" | "delivered"
-  | "completed" | "on_hold" | "cancelled";
+  | "quotation_approved" | "awaiting_proof_approval" | "ready_for_production" | "ready_for_branding" | "printing_in_progress"
+  | "branding_in_progress" | "finishing" | "quality_control" | "ready_for_dispatch" | "partially_delivered" | "delivered"
+  | "branding_completed" | "completed" | "on_hold" | "cancelled";
+export type JobType = "print" | "branding";
 export type QuotationStatus = "draft" | "submitted" | "approved" | "partially_approved" | "rejected" | "revision_requested" | "superseded";
 export type ProofStatus = "pending" | "approved" | "rejected" | "changes_requested" | "superseded";
 export type ProofType = "digital_proof" | "sample_photo" | "material_sample" | "colour_proof" | "production_mockup";
@@ -25,7 +26,7 @@ export interface Profile {
 }
 
 export interface Brand { id: string; name: string; color: string; logo_path: string | null; is_active: boolean; sort_order: number }
-export interface Category { id: string; name: string; is_active: boolean; sort_order: number }
+export interface Category { id: string; name: string; is_active: boolean; sort_order: number; job_type: JobType }
 export interface Currency { code: string; name: string; symbol: string; decimals: number; is_active: boolean }
 export interface TaxRate { id: string; name: string; rate: number; currency: string | null; is_default: boolean; is_active: boolean }
 
@@ -47,7 +48,7 @@ export interface RequestOverview extends Omit<PrintingRequest, "instructions" | 
   approved_quotation_id: string | null; approved_total: number | null; approved_currency: string | null; quote_number: string | null;
   open_quote_status: QuotationStatus | null; open_quote_total: number | null; open_quote_currency: string | null;
   comment_count: number; unread_count: number; is_overdue: boolean; days_to_deadline: number | null;
-  last_delivery_date: string | null; is_favourite: boolean;
+  last_delivery_date: string | null; is_favourite: boolean; branding_count: number; print_count: number;
 }
 
 export interface RequestItem {
@@ -58,6 +59,8 @@ export interface RequestItem {
   proof_required: boolean; status: RequestStatus; production_stage: RequestStatus; is_cancelled: boolean;
   assigned_to: string | null; qty_printed: number; qty_qc_passed: number; qty_rejected: number; qty_ready_dispatch: number;
   qty_delivered: number; qty_accepted: number; qty_closed: number; closed_reason: string | null;
+  job_type: JobType; vehicle_registration: string | null; vehicle_description: string | null; branding_site: string | null;
+  scheduled_for: string | null; signed_off_at: string | null; signed_off_by: string | null; sign_off_note: string | null;
 }
 
 export interface Attachment {

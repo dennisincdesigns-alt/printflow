@@ -40,6 +40,9 @@ export const STATUS: Record<RequestStatus, { label: string; tone: Tone }> = {
   quotation_approved: { label: "Quotation Approved", tone: "emerald" },
   awaiting_proof_approval: { label: "Awaiting Proof Approval", tone: "violet" },
   ready_for_production: { label: "Ready for Production", tone: "cyan" },
+  ready_for_branding: { label: "Ready for Branding", tone: "cyan" },
+  branding_in_progress: { label: "Branding in Progress", tone: "violet" },
+  branding_completed: { label: "Branding Done — Awaiting Sign-off", tone: "emerald" },
   printing_in_progress: { label: "Printing in Progress", tone: "blue" },
   finishing: { label: "Finishing", tone: "blue" },
   quality_control: { label: "Quality Control", tone: "cyan" },
@@ -51,13 +54,22 @@ export const STATUS: Record<RequestStatus, { label: string; tone: Tone }> = {
   cancelled: { label: "Cancelled", tone: "red" },
 };
 
-/** Main path shown on the horizontal production timeline */
-export const TIMELINE: RequestStatus[] = [
-  "request_submitted", "awaiting_quotation", "quotation_submitted", "awaiting_cost_approval", "quotation_approved",
-  "awaiting_proof_approval", "ready_for_production", "printing_in_progress", "finishing", "quality_control",
-  "ready_for_dispatch", "partially_delivered", "delivered", "completed",
+/** Database enum order — used to place any status on a timeline */
+export const STATUS_ORDER: RequestStatus[] = [
+  "draft", "request_submitted", "awaiting_quotation", "quotation_submitted", "awaiting_cost_approval", "quotation_approved",
+  "awaiting_proof_approval", "ready_for_production", "ready_for_branding", "printing_in_progress", "branding_in_progress",
+  "finishing", "quality_control", "ready_for_dispatch", "partially_delivered", "delivered", "branding_completed", "completed",
+  "on_hold", "cancelled",
 ];
-export const STATUS_ORDER: RequestStatus[] = ["draft", ...TIMELINE, "on_hold", "cancelled"];
+const QUOTE_STEPS: RequestStatus[] = ["request_submitted", "awaiting_quotation", "quotation_submitted", "awaiting_cost_approval", "quotation_approved"];
+export const PRINT_STEPS: RequestStatus[] = ["ready_for_production", "printing_in_progress", "finishing", "quality_control", "ready_for_dispatch", "partially_delivered", "delivered"];
+export const BRANDING_STEPS: RequestStatus[] = ["ready_for_branding", "branding_in_progress", "branding_completed"];
+
+/** Timeline steps for a request: only the stages that apply to its kinds of items */
+export function timelineFor(hasPrint: boolean, hasBranding: boolean): RequestStatus[] {
+  const steps = [...QUOTE_STEPS, ...(hasPrint || !hasBranding ? PRINT_STEPS : []), ...(hasBranding ? BRANDING_STEPS : []), "completed" as RequestStatus];
+  return steps.sort((a, b) => STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b));
+}
 export const PRODUCTION_STAGES: RequestStatus[] = [
   "ready_for_production", "printing_in_progress", "finishing", "quality_control", "ready_for_dispatch",
 ];
@@ -66,11 +78,12 @@ export const ACTIVE_EXCLUDED: RequestStatus[] = ["draft", "completed", "cancelle
 export const KANBAN_COLUMNS: { key: string; label: string; statuses: RequestStatus[]; dropTarget?: RequestStatus; accent: string }[] = [
   { key: "new", label: "New Requests", statuses: ["request_submitted"], accent: "#2563EB" },
   { key: "quote", label: "Awaiting Quotation", statuses: ["awaiting_quotation"], dropTarget: "awaiting_quotation", accent: "#F59E0B" },
-  { key: "approval", label: "Awaiting Approval", statuses: ["quotation_submitted", "awaiting_cost_approval", "quotation_approved", "awaiting_proof_approval"], accent: "#8B5CF6" },
+  { key: "approval", label: "Awaiting Approval", statuses: ["quotation_submitted", "awaiting_cost_approval", "quotation_approved", "awaiting_proof_approval"], accent: "#F97316" },
   { key: "ready", label: "Ready for Production", statuses: ["ready_for_production"], dropTarget: "ready_for_production", accent: "#06B6D4" },
-  { key: "production", label: "In Production", statuses: ["printing_in_progress", "finishing"], dropTarget: "printing_in_progress", accent: "#2563EB" },
+  { key: "branding", label: "Ready for Branding", statuses: ["ready_for_branding"], dropTarget: "ready_for_branding", accent: "#8B5CF6" },
+  { key: "production", label: "In Production / Branding", statuses: ["printing_in_progress", "branding_in_progress", "finishing"], dropTarget: "printing_in_progress", accent: "#2563EB" },
   { key: "qc", label: "Quality Control", statuses: ["quality_control"], dropTarget: "quality_control", accent: "#0EA5E9" },
-  { key: "delivery", label: "Ready for Delivery", statuses: ["ready_for_dispatch", "partially_delivered", "delivered"], dropTarget: "ready_for_dispatch", accent: "#10B981" },
+  { key: "delivery", label: "Delivery / Sign-off", statuses: ["ready_for_dispatch", "partially_delivered", "delivered", "branding_completed"], dropTarget: "ready_for_dispatch", accent: "#10B981" },
   { key: "done", label: "Completed", statuses: ["completed"], accent: "#10B981" },
 ];
 
@@ -112,6 +125,12 @@ export const CHARGE_TYPE: Record<ChargeType, string> = {
 export const PAYMENT_STATUS_TONE: Record<string, Tone> = {
   "Not Invoiced": "slate", Unpaid: "amber", "Partially Paid": "blue", "Fully Paid": "emerald",
   Overdue: "red", Disputed: "orange", Rejected: "red", Void: "slate",
+};
+
+export const BRANDING_STAGE_INFO: Record<"ready_for_branding" | "branding_in_progress" | "branding_completed", { label: string; hint: string }> = {
+  ready_for_branding: { label: "Ready for Branding", hint: "Approved and booked — waiting for the vehicle or asset" },
+  branding_in_progress: { label: "Branding in Progress", hint: "Giraffe is applying the branding" },
+  branding_completed: { label: "Branding Completed", hint: "Done — waiting for Probottlers to sign off" },
 };
 
 export const UNITS = ["units", "sheets", "rolls", "sets", "metres", "sqm", "packs", "boxes", "pairs"];

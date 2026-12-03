@@ -51,11 +51,11 @@ export default function TeamPage() {
             <div key={r} className="rounded-xl bg-muted/50 p-3 text-xs">
               <p className="mb-1 font-semibold">{ROLE_LABEL[r]}</p>
               <p className="text-muted-foreground">{{
-                pb_admin: "Create and manage requests, approve quotations and proofs, confirm deliveries, close balances, view costs, export reports, manage Probottlers users.",
+                pb_admin: "Create and manage requests, approve quotations, confirm deliveries, sign off branding jobs, close balances, view costs, export reports, manage Probottlers users.",
                 pb_requester: "Submit requests and artwork, track progress, view quotations for their own requests, comment and confirm receipt of their own deliveries.",
                 pb_finance: "View consolidated costs and invoices, record payments and allocations, dispute invoices, export financial reports.",
-                gf_admin: "Receive requests, enter and revise pricing, submit quotations, assign production, upload proofs and invoices, manage Giraffe users.",
-                gf_production: "View jobs, update production stages and quantities, report challenges, upload photos and proofs, record dispatches. No access to pricing.",
+                gf_admin: "Receive requests, enter and revise pricing, submit quotations, assign production, run branding jobs, upload invoices, manage Giraffe users.",
+                gf_production: "View jobs, update production stages and quantities, update branding jobs, report challenges, upload photos, record dispatches. No access to pricing.",
               }[r]}</p>
             </div>
           ))}

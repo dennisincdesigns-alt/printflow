@@ -33,14 +33,14 @@ export function DeliveriesTab({ data, reload }: { data: RequestData; reload: () 
   const [creating, setCreating] = useState(false);
   const [receiving, setReceiving] = useState<Delivery | null>(null);
   const items = Object.fromEntries(data.items.map((i) => [i.id, i]));
-  const dispatchable = data.items.filter((i) => !i.is_cancelled && i.qty_ready_dispatch - i.qty_delivered > 0);
+  const dispatchable = data.items.filter((i) => i.job_type !== "branding" && !i.is_cancelled && i.qty_ready_dispatch - i.qty_delivered > 0);
   const live = !["draft", "cancelled", "completed", "on_hold"].includes(data.request.status);
   const owner = data.request.requested_by === me.id;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{data.deliveries.length} deliver{data.deliveries.length === 1 ? "y" : "ies"} · multiple partial deliveries are supported.</p>
+        <p className="text-sm text-muted-foreground">{data.deliveries.length} deliver{data.deliveries.length === 1 ? "y" : "ies"} · multiple partial deliveries are supported.{data.overview.branding_count ? " Branding jobs are signed off on the Printing Items tab instead of delivered." : ""}</p>
         {can.recordDelivery(me.role) && live && (
           <Button size="sm" disabled={!dispatchable.length} title={!dispatchable.length ? "Record quantities ready for dispatch first" : undefined} onClick={() => setCreating(true)}>
             <Truck className="h-3.5 w-3.5" />Record delivery
@@ -96,7 +96,7 @@ export function DeliveriesTab({ data, reload }: { data: RequestData; reload: () 
 
 function CreateDeliveryDialog({ data, onClose, onDone }: { data: RequestData; onClose: () => void; onDone: () => void }) {
   const { me } = useApp();
-  const avail = data.items.filter((i) => !i.is_cancelled && i.qty_ready_dispatch - i.qty_delivered > 0);
+  const avail = data.items.filter((i) => i.job_type !== "branding" && !i.is_cancelled && i.qty_ready_dispatch - i.qty_delivered > 0);
   const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(avail.map((i) => [i.id, String(i.qty_ready_dispatch - i.qty_delivered)])));
   const [f, setF] = useState({ note: "", dispatch: todayHarare(), expected: "", location: data.request.delivery_location ?? "", remarks: "" });
   const [note, setNote] = useState<PendingFile[]>([]);

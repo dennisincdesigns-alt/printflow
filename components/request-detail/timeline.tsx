@@ -1,21 +1,27 @@
 "use client";
 import { motion } from "framer-motion";
 import { Check, PauseCircle, XCircle } from "lucide-react";
-import { STATUS, TIMELINE } from "@/lib/constants";
+import { STATUS, STATUS_ORDER, timelineFor } from "@/lib/constants";
 import type { ActivityLog, RequestStatus } from "@/lib/types";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const SHORT: Partial<Record<RequestStatus, string>> = {
   request_submitted: "Submitted", awaiting_quotation: "Quoting", quotation_submitted: "Quote sent", awaiting_cost_approval: "Cost approval",
-  quotation_approved: "Approved", awaiting_proof_approval: "Proof", ready_for_production: "Ready", printing_in_progress: "Printing",
+  quotation_approved: "Approved", ready_for_production: "Ready to print", printing_in_progress: "Printing",
+  ready_for_branding: "Ready for branding", branding_in_progress: "Branding", branding_completed: "Sign-off",
   finishing: "Finishing", quality_control: "QC", ready_for_dispatch: "Dispatch", partially_delivered: "Part delivered",
   delivered: "Delivered", completed: "Completed",
 };
 
-export function ProductionTimeline({ status, holdFrom, activity }: { status: RequestStatus; holdFrom?: RequestStatus | null; activity: ActivityLog[] }) {
+export function ProductionTimeline({ status, holdFrom, activity, hasPrint = true, hasBranding = false }: {
+  status: RequestStatus; holdFrom?: RequestStatus | null; activity: ActivityLog[]; hasPrint?: boolean; hasBranding?: boolean;
+}) {
   const effective = status === "on_hold" ? holdFrom ?? "request_submitted" : status;
-  const idx = TIMELINE.indexOf(effective);
+  const TIMELINE = timelineFor(hasPrint, hasBranding);
+  // place the current status on this request's own steps (last step at or before it)
+  const rank = STATUS_ORDER.indexOf(effective);
+  const idx = TIMELINE.reduce((acc, s, i) => (STATUS_ORDER.indexOf(s) <= rank ? i : acc), 0);
   const when = (s: RequestStatus) => activity.filter((a) => a.entity === "request" && a.action === "status_changed" && a.to_status === s).at(-1)?.created_at;
 
   if (status === "draft") return <div className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">Draft — not yet submitted to Giraffe.</div>;
@@ -25,7 +31,7 @@ export function ProductionTimeline({ status, holdFrom, activity }: { status: Req
     <div className="relative">
       {status === "on_hold" && <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><PauseCircle className="h-4 w-4" />On hold — paused at “{STATUS[effective].label}”.</div>}
       <div className="overflow-x-auto pb-1 scrollbar-thin">
-        <ol className="flex min-w-[900px] items-start">
+        <ol className={cn("flex items-start", TIMELINE.length > 10 ? "min-w-[900px]" : "min-w-[640px]")}>
           {TIMELINE.map((s, i) => {
             const done = i < idx || (status === "completed" && i === idx);
             const current = i === idx && status !== "completed";

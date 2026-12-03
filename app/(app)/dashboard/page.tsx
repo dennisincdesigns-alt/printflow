@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import {
-  AlertOctagon, CheckCircle2, ClipboardList, Clock, CircleDollarSign, Factory, FileClock, Hourglass, PackageOpen, Plus, Truck, Wallet,
+  AlertOctagon, CheckCircle2, ClipboardList, Clock, CircleDollarSign, Factory, FileClock, Hourglass, PackageOpen, Paintbrush, Plus, ThumbsUp, Truck, Wallet,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { loadOverview } from "@/lib/data";
@@ -84,7 +84,7 @@ export default function Dashboard() {
   }, [live, months, data?.monthly]);
 
   const today = todayHarare();
-  const upcoming = live.filter((r) => r.required_by && !["completed", "cancelled", "delivered"].includes(r.status) && r.required_by <= addDays(today, 14))
+  const upcoming = live.filter((r) => r.required_by && !["completed", "cancelled", "delivered", "branding_completed"].includes(r.status) && r.required_by <= addDays(today, 14))
     .sort((a, b) => a.required_by!.localeCompare(b.required_by!)).slice(0, 7);
   const pendingQuotes = live.filter((r) => r.open_quote_status === "submitted");
   const requestNumbers = Object.fromEntries(rows.map((r) => [r.id, { number: r.request_number }]));
@@ -104,13 +104,15 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {loading ? <div className="grid grid-cols-2 gap-4 md:grid-cols-5">{Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="h-32" />)}</div> : (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+      {loading ? <div className="grid grid-cols-2 gap-4 md:grid-cols-5">{Array.from({ length: 12 }).map((_, i) => <Skeleton key={i} className="h-32" />)}</div> : (
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
           <StatCard index={0} label="Total Printing Requests" value={fmtNum(live.length)} icon={ClipboardList} href="/requests" accent="#2563EB" />
           <StatCard index={1} label="Awaiting Quotation" value={count("awaiting_quotation")} icon={FileClock} href="/requests?filter=awaiting_quotation" accent="#F59E0B" />
           <StatCard index={2} label="Awaiting Approval" value={count("awaiting_approval")} icon={Hourglass} href="/requests?filter=awaiting_approval" accent="#8B5CF6" />
           <StatCard index={3} label="Printing in Progress" value={count("in_progress")} icon={Factory} href="/requests?filter=in_progress" accent="#0EA5E9" />
+          <StatCard index={4} label="Ready for Branding" value={count("branding")} icon={Paintbrush} href="/requests?filter=branding" accent="#8B5CF6" sub={count("branding_active") ? `${count("branding_active")} being branded` : undefined} />
           <StatCard index={4} label="Ready for Delivery" value={count("ready")} icon={Truck} href="/requests?filter=ready" accent="#10B981" />
+          <StatCard index={5} label="Branding Awaiting Sign-off" value={count("sign_off")} icon={ThumbsUp} href="/requests?filter=sign_off" accent="#10B981" />
           <StatCard index={5} label="Partially Completed" value={count("partial")} icon={PackageOpen} href="/requests?filter=partial" accent="#F97316" />
           <StatCard index={6} label="Completed Requests" value={count("completed")} icon={CheckCircle2} href="/requests?filter=completed" accent="#10B981" />
           <StatCard index={7} label="Overdue Requests" value={count("overdue")} icon={AlertOctagon} href="/requests?filter=overdue" accent="#EF4444" sub={count("overdue") ? "Needs attention" : "All on schedule"} />

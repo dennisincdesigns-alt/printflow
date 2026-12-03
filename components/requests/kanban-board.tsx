@@ -28,7 +28,7 @@ export function KanbanBoard({ rows, onChanged }: { rows: RequestOverview[]; onCh
     setOver(null); setDragging(null);
     if (!r || col.statuses.includes(statusOf(r))) return;
     if (!col.dropTarget) {
-      toast.info(`“${col.label}” is reached through the request workflow`, { description: "Open the request to approve quotations or proofs, record deliveries or confirm receipt." });
+      toast.info(`“${col.label}” is reached through the request workflow`, { description: "Open the request to approve the quotation, record deliveries, confirm receipt or sign off branding." });
       return;
     }
     if (col.dropTarget === "awaiting_quotation" ? me.role !== "gf_admin" : !can.recordProduction(me.role)) {

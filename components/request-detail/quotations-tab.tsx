@@ -400,7 +400,7 @@ function QuoteView({ quote, previous, data, reload, people }: { quote: QuoteBund
       </div>
       <ConfirmDialog open={dialog === "approve"} onClose={() => setDialog(null)} tone="success" confirmLabel="Approve & lock prices" reason="optional" reasonLabel="Note (optional)"
         title={nRejected ? "Approve selected items?" : "Approve this quotation?"}
-        body={<>Approved cost: <b>{fmtMoney(nRejected ? approvedPreview : quote.grand_total, quote.currency)}</b>. {nRejected ? `${nRejected} rejected item(s) will be cancelled. ` : ""}Prices will be locked and the job moves to proof approval / production.</>}
+        body={<>Approved cost: <b>{fmtMoney(nRejected ? approvedPreview : quote.grand_total, quote.currency)}</b>. {nRejected ? `${nRejected} rejected item(s) will be cancelled. ` : ""}Prices will be locked and the job moves to Ready for Production / Ready for Branding.</>}
         onConfirm={(n) => decide("approve", n)} />
       <ConfirmDialog open={dialog === "request_revision"} onClose={() => setDialog(null)} title="Request a revised quotation" reason="required" reasonLabel="What needs to change?" confirmLabel="Send to Giraffe" onConfirm={(n) => decide("request_revision", n)} />
       <ConfirmDialog open={dialog === "reject"} onClose={() => setDialog(null)} title="Reject this quotation?" tone="danger" reason="required" confirmLabel="Reject" onConfirm={(n) => decide("reject", n)} />

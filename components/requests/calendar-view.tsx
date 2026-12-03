@@ -10,12 +10,12 @@ import { PRIORITY } from "@/lib/constants";
 import type { Priority } from "@/lib/types";
 
 export interface CalEvent {
-  id: string; date: string; title: string; href: string; kind: "deadline" | "completion" | "delivery" | "delivered" | "campaign";
+  id: string; date: string; title: string; href: string; kind: "deadline" | "completion" | "delivery" | "delivered" | "campaign" | "branding";
   color?: string | null; priority?: Priority; overdue?: boolean; sub?: string;
 }
 
 const KIND_LABEL: Record<CalEvent["kind"], string> = {
-  deadline: "Deadline", completion: "Est. completion", delivery: "Expected delivery", delivered: "Delivered", campaign: "Campaign",
+  deadline: "Deadline", completion: "Est. completion", delivery: "Expected delivery", delivered: "Delivered", campaign: "Campaign", branding: "Branding date",
 };
 
 function iso(d: Date) { return d.toISOString().slice(0, 10); }
@@ -67,7 +67,7 @@ export function CalendarView({ events }: { events: CalEvent[] }) {
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-3 text-[11px] text-muted-foreground md:flex">
-            {(["deadline", "completion", "delivery", "delivered"] as const).map((k) => <span key={k} className="flex items-center gap-1"><KindIcon kind={k} />{KIND_LABEL[k]}</span>)}
+            {(["deadline", "completion", "branding", "delivery", "delivered"] as const).map((k) => <span key={k} className="flex items-center gap-1"><KindIcon kind={k} />{KIND_LABEL[k]}</span>)}
           </div>
           <Segmented value={view} onChange={setView} options={[{ value: "month", label: "Month" }, { value: "week", label: "Week" }, { value: "day", label: "Day" }]} />
         </div>
@@ -111,7 +111,7 @@ export function CalendarView({ events }: { events: CalEvent[] }) {
 
 function KindIcon({ kind }: { kind: CalEvent["kind"] }) {
   const cls = {
-    deadline: "bg-urgent", completion: "bg-violet", delivery: "bg-warning", delivered: "bg-success", campaign: "bg-electric",
+    deadline: "bg-urgent", completion: "bg-sky-500", delivery: "bg-warning", delivered: "bg-success", campaign: "bg-electric", branding: "bg-violet",
   }[kind];
   return <span className={cn("h-1.5 w-3 shrink-0 rounded-sm", cls)} />;
 }

@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/common/badges";
 import { AttachmentList } from "@/components/common/attachments";
 import { useApp } from "@/components/shell/app-context";
 import type { RequestData } from "./use-request";
+import { BrandingItemCard } from "./branding-item";
 
 export function ItemsTab({ data, reload }: { data: RequestData; reload: () => void }) {
   const { me, categories, people, avatarUrls } = useApp();
@@ -38,6 +39,7 @@ export function ItemsTab({ data, reload }: { data: RequestData; reload: () => vo
   return (
     <div className="space-y-3">
       {data.items.map((it) => {
+        if (it.job_type === "branding") return <BrandingItemCard key={it.id} item={it} data={data} reload={reload} />;
         const line = lineFor(it.id);
         const prodPct = it.quantity_required ? Math.min(100, (it.qty_qc_passed / it.quantity_required) * 100) : 0;
         const delPct = it.quantity_required ? Math.min(100, ((it.qty_accepted + it.qty_closed) / it.quantity_required) * 100) : 0;
@@ -84,7 +86,7 @@ export function ItemsTab({ data, reload }: { data: RequestData; reload: () => vo
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                       {([
                         ["Material", it.material], ["Method", it.print_method], ["Colours", it.colour_spec], ["Finishing", it.finishing],
-                        ["Lamination", it.lamination], ["Installation", it.installation], ["Proof required", it.proof_required ? "Yes" : "No"],
+                        ["Lamination", it.lamination], ["Installation", it.installation],
                         ["Production stage", STATUS[it.production_stage].label],
                       ] as [string, string | null][]).map(([k, v]) => (
                         <div key={k}><dt className="text-[11px] text-muted-foreground">{k}</dt><dd>{v || "—"}</dd></div>
@@ -129,7 +131,6 @@ export function ItemsTab({ data, reload }: { data: RequestData; reload: () => vo
       })}
 
       {progressFor && <ProgressDialog item={progressFor.item} challenge={progressFor.challenge} requestId={data.request.id}
-        proofApproved={data.proofs.some((p) => p.item_id === progressFor.item.id && p.status === "approved")}
         onClose={() => setProgressFor(null)} onSaved={() => { setProgressFor(null); reload(); }} />}
       <ConfirmDialog open={!!closeFor} onClose={() => setCloseFor(null)} title={`Close the outstanding balance on “${closeFor?.name}”?`} reason="required"
         body={closeFor ? `${fmtNum(closeFor.quantity_required - closeFor.qty_accepted - closeFor.qty_closed)} ${closeFor.uom} will be formally closed so the item can complete with ${fmtNum(closeFor.qty_accepted)} accepted.` : ""}
@@ -170,8 +171,8 @@ function UpdateFeed({ updates, data, people, avatarUrls }: { updates: Production
   );
 }
 
-function ProgressDialog({ item, challenge, requestId, proofApproved, onClose, onSaved }: {
-  item: RequestItem; challenge: boolean; requestId: string; proofApproved: boolean; onClose: () => void; onSaved: () => void;
+function ProgressDialog({ item, challenge, requestId, onClose, onSaved }: {
+  item: RequestItem; challenge: boolean; requestId: string; onClose: () => void; onSaved: () => void;
 }) {
   const { me } = useApp();
   const stageDefault: RequestStatus = PRODUCTION_STAGES.includes(item.production_stage) ? item.production_stage : "ready_for_production";
@@ -186,10 +187,9 @@ function ProgressDialog({ item, challenge, requestId, proofApproved, onClose, on
   if (n(q.qc) + n(q.rejected) > n(q.printed)) errs.push("Passed + rejected cannot exceed printed.");
   if (n(q.ready) > n(q.qc)) errs.push("Ready for dispatch cannot exceed passed QC.");
   if (n(q.ready) < item.qty_delivered) errs.push(`${fmtNum(item.qty_delivered)} have already been delivered.`);
-  const needsProof = item.proof_required && !proofApproved && stage !== "ready_for_production";
 
   async function save() {
-    if (errs.length || needsProof) return;
+    if (errs.length) return;
     if (isChallenge && !note.trim()) return toast.error("Describe the production challenge");
     setBusy(true);
     const sb = supabaseBrowser();
@@ -214,7 +214,7 @@ function ProgressDialog({ item, challenge, requestId, proofApproved, onClose, on
 
   return (
     <Dialog open onClose={onClose} size="lg" title={isChallenge ? "Report production challenge" : "Update production progress"} description={`${item.name} · ${fmtNum(item.quantity_required)} ${item.uom} requested`}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant={isChallenge ? "danger" : "primary"} loading={busy} disabled={!!errs.length || needsProof} onClick={save}>Save update</Button></>}>
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant={isChallenge ? "danger" : "primary"} loading={busy} disabled={!!errs.length} onClick={save}>Save update</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Production stage" className="sm:col-span-2">
           <Select value={stage} onChange={(e) => setStage(e.target.value as RequestStatus)}>
@@ -235,9 +235,8 @@ function ProgressDialog({ item, challenge, requestId, proofApproved, onClose, on
           <Dropzone compact accept="image/*,.pdf" files={photos} onAdd={(f) => setPhotos((l) => [...l, ...toPending(f)])} onRemove={(id) => setPhotos((l) => l.filter((x) => x.id !== id))} />
         </div>
         <Checkbox className="sm:col-span-2" label="Flag as a production challenge (notifies Probottlers)" checked={isChallenge} onChange={(e) => setIsChallenge(e.target.checked)} />
-        {(errs.length > 0 || needsProof) && (
+        {errs.length > 0 && (
           <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300 sm:col-span-2">
-            {needsProof && <p>This item needs an approved print proof before printing starts.</p>}
             {errs.map((e) => <p key={e}>{e}</p>)}
           </div>
         )}

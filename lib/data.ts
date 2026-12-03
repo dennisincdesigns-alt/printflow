@@ -15,11 +15,12 @@ export async function loadOverview(opts: { includeTemplates?: boolean } = {}): P
 export async function loadCalendarEvents(): Promise<CalEvent[]> {
   const sb = supabaseBrowser();
   const today = todayHarare();
-  const [reqs, deliveries, lines] = await Promise.all([
+  const [reqs, deliveries, lines, branding] = await Promise.all([
     loadOverview(),
     sb.from("deliveries").select("id, request_id, delivery_note_number, expected_date, actual_date, status"),
     sb.from("quotation_lines").select("id, est_completion, request_item_id, quotations!inner(request_id, status)")
       .in("quotations.status", ["approved", "partially_approved"]).not("est_completion", "is", null),
+    sb.from("request_items").select("id, request_id, name, vehicle_registration, scheduled_for, signed_off_at").eq("job_type", "branding").not("scheduled_for", "is", null),
   ]);
   const byId = Object.fromEntries(reqs.map((r) => [r.id, r]));
   const ev: CalEvent[] = [];
@@ -37,6 +38,12 @@ export async function loadCalendarEvents(): Promise<CalEvent[]> {
     if (!r || seen.has(key) || r.status === "completed") continue;
     seen.add(key);
     ev.push({ id: `c-${key}`, date: l.est_completion, kind: "completion", title: `${r.request_number} ready`, href: `/requests/${r.id}`, color: r.brand_color, priority: r.priority, sub: r.title });
+  }
+  for (const b of branding.data ?? []) {
+    const r = byId[b.request_id];
+    if (!r || r.status === "cancelled" || r.status === "draft") continue;
+    ev.push({ id: `b-${b.id}`, date: b.scheduled_for!, kind: "branding", title: `Branding: ${b.vehicle_registration ?? b.name}`, href: `/requests/${r.id}?tab=items`,
+      color: r.brand_color, priority: r.priority, overdue: !b.signed_off_at && b.scheduled_for! < today && r.status === "ready_for_branding", sub: r.title });
   }
   for (const d of deliveries.data ?? []) {
     const r = byId[d.request_id];
