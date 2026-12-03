@@ -27,7 +27,7 @@ PrintFlow is the printing request, production tracking and cost management platf
 - **Quotations:** Giraffe enters an itemised quotation (unit cost, discount, tax per line, plus transport, installation, setup, finishing and other charges). Totals are calculated by the database. Probottlers can approve, partially approve line by line, reject, or request a revision. Approved prices are **locked**, and any later change creates a new version that needs approval. You can compare versions and attach the official PDF.
 - **Two kinds of items**, decided by the category:
   - **Printing items** (posters, labels, banners…) track quantities: printed, passed QC, rejected, ready, delivered, accepted, outstanding.
-  - **Branding jobs** (e.g. **Vehicle Branding**) have no quantities or sizes. The form asks for the vehicle/asset, where and when, and the requirements. After the quotation is approved the job goes to **Ready for Branding → Branding in Progress → Branding Completed**, and Probottlers **signs it off** (or sends it back for rework) instead of confirming a delivery. Admins choose which categories are branding jobs under *Settings → Workspace & categories*.
+  - **Branding jobs** (**Vehicle Branding**, **Billboards** and **Signage**) have no quantities or sizes. Each gets its own form wording: vehicle registration for vehicles, site reference and size for billboards, sign type and size for signage. Billboards and Signage must state the location where they will be installed. After the quotation is approved the job goes to **Ready for Branding → Branding in Progress → Branding Completed**, and Probottlers **signs it off** (or sends it back for rework) instead of confirming a delivery. Admins choose which categories are branding jobs under *Settings → Workspace & categories*.
 - **No print proofs:** approved items go straight to production or branding.
 - **Production:** every item has its own status. Production % and delivery % are tracked separately, and rejected units never count as complete. Giraffe can add photos and report challenges. A request can't move to *Completed* while items are outstanding, unless a Probottlers admin formally closes the balance.
 - **Comments:** real-time threads with replies, @mentions, attachments, resolve and reopen, and unread markers. A shared channel is visible to both companies, and each company also has its own internal notes channel.
@@ -49,6 +49,7 @@ PrintFlow is the printing request, production tracking and cost management platf
 If PrintFlow is already live, **don't** run the fresh-install files. In the SQL editor run, as two separate queries:
 1. `supabase/sql-editor/UPDATE_step1_new_statuses.sql`
 2. `supabase/sql-editor/UPDATE_step2_simplified_workflow.sql`
+3. `supabase/sql-editor/UPDATE_step3_billboards_signage.sql` (makes Billboards and Signage branding jobs; safe to run again)
 
 This keeps all existing data and:
 - releases anything that was waiting for a print proof
@@ -162,7 +163,7 @@ The sheet has one row per **approved line of the live approved quotation version
 
 ## 7. Tests
 
-`supabase/tests` contains about 230 assertions run against a real PostgreSQL 15+/16 instance, on a fresh install and on an upgrade of a database that already holds v1 data. They cover:
+`supabase/tests` contains about 240 assertions run against a real PostgreSQL 15+/16 instance, on a fresh install and on an upgrade of a database that already holds v1 data. They cover:
 
 - the full workflow across separate Probottlers and Giraffe accounts
 - revised quotations, partial approval and partial deliveries

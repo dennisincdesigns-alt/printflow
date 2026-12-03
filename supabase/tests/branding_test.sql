@@ -74,4 +74,16 @@ select t.eq((select status from printing_requests where id = :'b1'), 'completed'
 select t.eq((select delivery_pct from v_request_overview where id = :'b1'), 100.0, 'branding sign-off = 100% complete');
 select t.eq((select qty_outstanding from v_request_overview where id = :'b1'), 0.00::numeric, 'nothing outstanding');
 reset role;
+-- billboards & signage are branding jobs too
+select id as sg from print_categories where name='Signage' \gset
+select id as bb from print_categories where name='Billboards' \gset
+select t.eq((select count(*) from print_categories where name in ('Billboards','Signage') and job_type = 'branding'), 2::bigint, 'billboards & signage are branding categories');
+select set_config('request.jwt.claim.sub', :'req', false); set role authenticated;
+insert into printing_requests (title, brand_id, required_by, requested_by) values ('Outlet signage', :'fizzi', harare_today() + 7, auth.uid()) returning id as s1 \gset
+insert into request_items (request_id, name, category_id, quantity_required, branding_site) values (:'s1', 'Fascia sign', :'sg', 4, 'OK Mart, Samora Machel Ave, Harare') returning job_type as sjt, quantity_required as sq \gset
+insert into request_items (request_id, name, category_id, quantity_required) values (:'s1', 'Highway billboard', :'bb', 1) returning job_type as bbjt \gset
+select t.eq(:'sjt'::text, 'branding', 'signage item is a branding job');
+select t.eq(:'bbjt'::text, 'branding', 'billboard item is a branding job');
+select t.eq(:'sq'::numeric, 1::numeric, 'signage has no quantity');
+reset role;
 select 'BRANDING TESTS PASSED' as result;
