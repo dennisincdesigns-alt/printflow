@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ClipboardPaste, Copy, FileText, Image as ImageIcon, Layers, Paintbrush, Plus, Save, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { DIM_UNITS, PRIORITY, UNITS } from "@/lib/constants";
+import { brandingFields, DIM_UNITS, PRIORITY, UNITS } from "@/lib/constants";
 import { fmtDate, todayHarare } from "@/lib/format";
 import { requestPath, uploadWithProgress } from "@/lib/storage";
 import type { Attachment, Priority, PrintingRequest, RequestItem } from "@/lib/types";
@@ -99,6 +99,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
   const setItem = (key: string, p: Partial<ItemDraft>) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...p } : i)));
   const isBranding = (i: Pick<ItemDraft, "category_id">) => categories.find((c) => c.id === i.category_id)?.job_type === "branding";
   const brandingJobs = items.filter(isBranding).length;
+  const bf = (i: Pick<ItemDraft, "category_id">) => brandingFields(categories.find((c) => c.id === i.category_id)?.name);
   const totalQty = useMemo(() => items.filter((i) => !isBranding(i)).reduce((a, i) => a + (Number(i.quantity_required) || 0), 0), [items, categories]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function validate(forSubmit: boolean) {
@@ -112,6 +113,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
     items.forEach((i, idx) => {
       if (!i.name.trim()) e[`item-${i.key}-name`] = "Item name is required";
       if (!isBranding(i) && !(Number(i.quantity_required) > 0)) e[`item-${i.key}-qty`] = "Quantity must be more than 0";
+      if (isBranding(i) && bf(i).siteRequired && !i.branding_site.trim()) e[`item-${i.key}-site`] = `Enter the ${bf(i).siteLabel.split(" (")[0]!.toLowerCase()}`;
       if ((e[`item-${i.key}-name`] || e[`item-${i.key}-qty`]) && !i.open) setItem(i.key, { open: true });
       void idx;
     });
@@ -283,7 +285,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
 
         <Card className="p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <SectionTitle n={2} title="Printing items & specifications" subtitle="Add every item to be printed. Pick a category first — branding jobs (e.g. Vehicle Branding) use a simpler form with no quantities." />
+            <SectionTitle n={2} title="Printing items & specifications" subtitle="Pick a category first — Vehicle Branding, Billboards and Signage use a simpler job form with no quantities." />
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setPasteOpen(true)}><ClipboardPaste className="h-3.5 w-3.5" />Bulk paste</Button>
               <Button variant="secondary" size="sm" onClick={() => setItems((l) => [...l.map((i) => ({ ...i, open: false })), blankItem(header.brand_id)])}><Plus className="h-3.5 w-3.5" />Add item</Button>
@@ -300,7 +302,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setItem(it.key, { open: !it.open })}>
                       <p className="truncate text-sm font-medium">{it.name || <span className="text-muted-foreground">Untitled item</span>}</p>
                       <p className="text-xs text-muted-foreground">
-                        {isBranding(it) ? <span className="font-medium text-violet">Branding job{it.vehicle_registration ? ` · ${it.vehicle_registration}` : ""}</span> : it.quantity_required ? `${it.quantity_required} ${it.uom}` : "No quantity"}
+                        {isBranding(it) ? <span className="font-medium text-violet">{bf(it).kind} job{it.vehicle_registration ? ` · ${it.vehicle_registration}` : ""}{it.branding_site ? ` · ${it.branding_site}` : ""}</span> : it.quantity_required ? `${it.quantity_required} ${it.uom}` : "No quantity"}
                         {it.width && it.height ? ` · ${it.width}×${it.height} ${it.dim_unit}` : ""}
                         {it.category_id ? ` · ${categories.find((c) => c.id === it.category_id)?.name}` : ""}
                         {it.artwork.length ? ` · ${it.artwork.length} artwork file(s)` : ""}
@@ -312,7 +314,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
                   </div>
                   {it.open && (
                     <div className="grid gap-4 border-t px-4 py-4 md:grid-cols-6">
-                      <Field label="Category / type of job" className="md:col-span-3" hint={isBranding(it) ? undefined : "Branding categories (e.g. Vehicle Branding) switch to a simpler branding form."}>
+                      <Field label="Category / type of job" className="md:col-span-3" hint={isBranding(it) ? undefined : "Vehicle Branding, Billboards and Signage switch to a simpler form with no quantities."}>
                         <Select value={it.category_id} onChange={(e) => setItem(it.key, { category_id: e.target.value })}>
                           <option value="">Choose…</option>
                           <optgroup label="Printing (quantities)">
@@ -324,25 +326,28 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
                         </Select>
                       </Field>
                       <Field label={isBranding(it) ? "Job name" : "Item name"} required error={errors[`item-${it.key}-name`]} className="md:col-span-3">
-                        <Input value={it.name} onChange={(e) => setItem(it.key, { name: e.target.value })} placeholder={isBranding(it) ? "e.g. Delivery truck full wrap" : "A2 posters"} />
+                        <Input value={it.name} onChange={(e) => setItem(it.key, { name: e.target.value })} placeholder={isBranding(it) ? bf(it).jobPlaceholder : "A2 posters"} />
                       </Field>
                       {isBranding(it) ? (
                         <>
                           <div className="flex items-start gap-3 rounded-xl bg-violet/10 px-4 py-3 text-sm md:col-span-6">
                             <Paintbrush className="mt-0.5 h-4 w-4 shrink-0 text-violet" />
-                            <p><b>Branding job</b> — no quantities or print sizes needed. Giraffe quotes one price for the job, moves it to <b>Ready for Branding</b>, brands it, and you sign it off when it&apos;s done.</p>
+                            <p><b>{bf(it).kind} job</b> — no quantities or print sizes needed. Giraffe quotes one price for the job, moves it to <b>Ready for Branding</b>, brands it, and you sign it off when it&apos;s done.</p>
                           </div>
-                          <Field label="Vehicle / asset registration" className="md:col-span-2"><Input value={it.vehicle_registration} onChange={(e) => setItem(it.key, { vehicle_registration: e.target.value })} placeholder="e.g. AEZ 1234" /></Field>
-                          <Field label="Vehicle / asset description" className="md:col-span-2"><Input value={it.vehicle_description} onChange={(e) => setItem(it.key, { vehicle_description: e.target.value })} placeholder="e.g. Isuzu NPR 4-ton, white" /></Field>
+                          <Field label={bf(it).siteLabel} required={bf(it).siteRequired} error={errors[`item-${it.key}-site`]} className={bf(it).siteRequired ? "md:col-span-6" : "hidden"}>
+                            <Textarea className="min-h-[64px]" value={it.branding_site} onChange={(e) => setItem(it.key, { branding_site: e.target.value })} placeholder={bf(it).sitePlaceholder} />
+                          </Field>
+                          <Field label={bf(it).refLabel} className="md:col-span-2"><Input value={it.vehicle_registration} onChange={(e) => setItem(it.key, { vehicle_registration: e.target.value })} placeholder={bf(it).refPlaceholder} /></Field>
+                          <Field label={bf(it).descLabel} className="md:col-span-2"><Input value={it.vehicle_description} onChange={(e) => setItem(it.key, { vehicle_description: e.target.value })} placeholder={bf(it).descPlaceholder} /></Field>
                           <Field label="Brand" className="md:col-span-2">
                             <Select value={it.brand_id} onChange={(e) => setItem(it.key, { brand_id: e.target.value })}>
                               <option value="">Same as request</option>
                               {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                             </Select>
                           </Field>
-                          <Field label="Where will the branding be done?" className="md:col-span-3"><Input value={it.branding_site} onChange={(e) => setItem(it.key, { branding_site: e.target.value })} placeholder="e.g. Harare depot, Giraffe workshop" /></Field>
-                          <Field label="Preferred branding date" className="md:col-span-3"><Input type="date" value={it.scheduled_for} min={todayHarare()} onChange={(e) => setItem(it.key, { scheduled_for: e.target.value })} /></Field>
-                          <Field label="Branding requirements" className="md:col-span-6"><Textarea className="min-h-[70px]" value={it.special_instructions} onChange={(e) => setItem(it.key, { special_instructions: e.target.value })} placeholder="Full wrap, doors and tailgate only, remove old decals…" /></Field>
+                          {!bf(it).siteRequired && <Field label={bf(it).siteLabel} className="md:col-span-3"><Input value={it.branding_site} onChange={(e) => setItem(it.key, { branding_site: e.target.value })} placeholder={bf(it).sitePlaceholder} /></Field>}
+                          <Field label={bf(it).dateLabel} className={bf(it).siteRequired ? "md:col-span-6" : "md:col-span-3"}><Input type="date" value={it.scheduled_for} min={todayHarare()} onChange={(e) => setItem(it.key, { scheduled_for: e.target.value })} /></Field>
+                          <Field label="Branding requirements" className="md:col-span-6"><Textarea className="min-h-[70px]" value={it.special_instructions} onChange={(e) => setItem(it.key, { special_instructions: e.target.value })} placeholder={bf(it).requirementsPlaceholder} /></Field>
                         </>
                       ) : (
                         <>
@@ -377,7 +382,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
                         <AttachmentList files={files.filter((f) => f.item_id === it.id && f.kind === "artwork")} onDeleted={(id) => setFiles((l) => l.filter((x) => x.id !== id))} />
                       </div>
                       <div className="md:col-span-3">
-                        <span className="label flex items-center gap-1"><ImageIcon className="h-3.5 w-3.5" />{isBranding(it) ? "Photos of the vehicle / asset" : "Reference images"}</span>
+                        <span className="label flex items-center gap-1"><ImageIcon className="h-3.5 w-3.5" />{isBranding(it) ? bf(it).photosLabel : "Reference images"}</span>
                         <Dropzone compact files={it.references} onAdd={(f) => setItem(it.key, { references: [...it.references, ...toPending(f)] })} onRemove={(id) => setItem(it.key, { references: it.references.filter((x) => x.id !== id) })} />
                         <AttachmentList files={files.filter((f) => f.item_id === it.id && f.kind === "reference")} onDeleted={(id) => setFiles((l) => l.filter((x) => x.id !== id))} />
                       </div>

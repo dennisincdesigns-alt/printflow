@@ -133,6 +133,49 @@ export const BRANDING_STAGE_INFO: Record<"ready_for_branding" | "branding_in_pro
   branding_completed: { label: "Branding Completed", hint: "Done — waiting for Probottlers to sign off" },
 };
 
+/**
+ * Wording for the branding-job form per category. All of them store into the same
+ * columns: ref -> vehicle_registration, desc -> vehicle_description, site -> branding_site.
+ */
+export interface BrandingFields {
+  kind: string; refLabel: string; refPlaceholder: string; descLabel: string; descPlaceholder: string;
+  siteLabel: string; sitePlaceholder: string; siteRequired: boolean; dateLabel: string; photosLabel: string;
+  jobPlaceholder: string; requirementsPlaceholder: string; doneNote: string;
+}
+const BRANDING_FIELDS: Record<string, BrandingFields> = {
+  "Vehicle Branding": {
+    kind: "Vehicle branding", refLabel: "Vehicle registration", refPlaceholder: "e.g. AEZ 1234",
+    descLabel: "Vehicle make & model", descPlaceholder: "e.g. Isuzu NPR 4-ton, white",
+    siteLabel: "Where will the branding be done?", sitePlaceholder: "e.g. Harare depot, Giraffe workshop", siteRequired: false,
+    dateLabel: "Preferred branding date", photosLabel: "Photos of the vehicle", jobPlaceholder: "e.g. Delivery truck full wrap",
+    requirementsPlaceholder: "Full wrap, doors and tailgate only, remove old decals…", doneNote: "e.g. Full wrap applied, vehicle released to driver",
+  },
+  Billboards: {
+    kind: "Billboard", refLabel: "Billboard site reference / number", refPlaceholder: "e.g. HRE-BB-014",
+    descLabel: "Billboard size & type", descPlaceholder: "e.g. 12m × 3m, backlit, double-sided",
+    siteLabel: "Billboard location", sitePlaceholder: "e.g. Samora Machel Ave & 2nd St, Harare (facing east)", siteRequired: true,
+    dateLabel: "Flighting / installation date", photosLabel: "Photos of the billboard site", jobPlaceholder: "e.g. Fizzi summer billboard flighting",
+    requirementsPlaceholder: "Flighting period, lighting, removal of current skin, access arrangements…", doneNote: "e.g. Skin installed and lit, photos attached",
+  },
+  Signage: {
+    kind: "Signage", refLabel: "Type of sign", refPlaceholder: "e.g. Shopfront fascia, pylon, wall sign, directional",
+    descLabel: "Size, material & quantity of signs", descPlaceholder: "e.g. 2 × fascia 3m × 0.8m, ACM with vinyl",
+    siteLabel: "Installation location (where the signage must be installed)", sitePlaceholder: "Outlet / building name, street address, town", siteRequired: true,
+    dateLabel: "Preferred installation date", photosLabel: "Photos of the installation site", jobPlaceholder: "e.g. St Clairs outlet fascia signage",
+    requirementsPlaceholder: "Mounting height, wall type, power for lit signs, site contact person & phone, removal of old sign…", doneNote: "e.g. Signs installed and secured, site cleaned",
+  },
+};
+const GENERIC_BRANDING: BrandingFields = {
+  kind: "Branding", refLabel: "Asset reference", refPlaceholder: "e.g. asset or site number",
+  descLabel: "Asset description & size", descPlaceholder: "What is being branded",
+  siteLabel: "Where will the branding be done?", sitePlaceholder: "Site, depot or address", siteRequired: false,
+  dateLabel: "Preferred branding date", photosLabel: "Photos of the asset / site", jobPlaceholder: "e.g. Branding job",
+  requirementsPlaceholder: "What needs to be done…", doneNote: "e.g. Branding completed, photos attached",
+};
+export function brandingFields(categoryName?: string | null): BrandingFields {
+  return (categoryName && BRANDING_FIELDS[categoryName]) || GENERIC_BRANDING;
+}
+
 export const UNITS = ["units", "sheets", "rolls", "sets", "metres", "sqm", "packs", "boxes", "pairs"];
 export const DIM_UNITS = ["mm", "cm", "m"] as const;
 

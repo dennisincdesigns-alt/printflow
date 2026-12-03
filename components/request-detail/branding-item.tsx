@@ -4,7 +4,7 @@ import { Camera, Car, CheckCircle2, MapPin, CalendarDays, Paintbrush, PlayCircle
 import { toast } from "sonner";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { can } from "@/lib/permissions";
-import { BRANDING_STAGE_INFO } from "@/lib/constants";
+import { BRANDING_STAGE_INFO, brandingFields } from "@/lib/constants";
 import { fmtDate, fmtDateTime, fmtMoney, timeAgo } from "@/lib/format";
 import { requestPath, uploadWithProgress } from "@/lib/storage";
 import type { RequestItem, RequestStatus } from "@/lib/types";
@@ -22,7 +22,8 @@ type Stage = "ready_for_branding" | "branding_in_progress" | "branding_completed
 const STEPS: Stage[] = ["ready_for_branding", "branding_in_progress", "branding_completed"];
 
 export function BrandingItemCard({ item: it, data, reload }: { item: RequestItem; data: RequestData; reload: () => void }) {
-  const { me, people, avatarUrls } = useApp();
+  const { me, people, avatarUrls, categories } = useApp();
+  const bf = brandingFields(categories.find((c) => c.id === it.category_id)?.name);
   const [dialog, setDialog] = useState<null | { stage: Stage }>(null);
   const [pbDialog, setPbDialog] = useState<null | "signoff" | "rework">(null);
   const approved = data.quotes.find((q) => ["approved", "partially_approved"].includes(q.status));
@@ -55,7 +56,7 @@ export function BrandingItemCard({ item: it, data, reload }: { item: RequestItem
         <div className="min-w-0 flex-1">
           <p className="font-medium">{it.name}</p>
           <p className="text-xs text-muted-foreground">
-            Branding job{it.vehicle_registration ? ` · ${it.vehicle_registration}` : ""}{it.vehicle_description ? ` · ${it.vehicle_description}` : ""}
+            {bf.kind} job{it.vehicle_registration ? ` · ${it.vehicle_registration}` : ""}{it.vehicle_description ? ` · ${it.vehicle_description}` : ""}
             {line ? ` · ${fmtMoney(line.final_cost, approved!.currency)}` : ""}
           </p>
         </div>
@@ -86,14 +87,17 @@ export function BrandingItemCard({ item: it, data, reload }: { item: RequestItem
       <div className="grid gap-6 p-5 lg:grid-cols-2">
         <div className="space-y-3 text-sm">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-            <Info icon={Car} label="Vehicle / asset">{[it.vehicle_registration, it.vehicle_description].filter(Boolean).join(" · ") || "—"}</Info>
-            <Info icon={MapPin} label="Branding location">{it.branding_site || data.request.delivery_location || "—"}</Info>
-            <Info icon={CalendarDays} label="Branding date">{fmtDate(it.scheduled_for)}</Info>
+            <Info icon={Car} label={bf.refLabel}>{it.vehicle_registration || "—"}</Info>
+            <Info icon={Car} label={bf.descLabel}>{it.vehicle_description || "—"}</Info>
+            <Info icon={MapPin} label={bf.siteLabel.split(" (")[0]!}>{it.branding_site || data.request.delivery_location || "—"}</Info>
+            <Info icon={CalendarDays} label={bf.dateLabel}>{fmtDate(it.scheduled_for)}</Info>
+          </dl>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
             <Info icon={ThumbsUp} label="Sign-off">{signedOff ? `${people[it.signed_off_by ?? ""]?.full_name ?? ""} · ${fmtDate(it.signed_off_at)}` : "Pending"}</Info>
           </dl>
           {it.special_instructions && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{it.special_instructions}</p>}
           {it.sign_off_note && <p className="text-muted-foreground">Sign-off note: {it.sign_off_note}</p>}
-          <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Artwork & vehicle photos</p>
+          <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Artwork & {bf.photosLabel.toLowerCase()}</p>
           {files.length ? <AttachmentList files={files} /> : <p className="text-muted-foreground">No files attached</p>}
         </div>
         <div>
@@ -126,7 +130,7 @@ export function BrandingItemCard({ item: it, data, reload }: { item: RequestItem
         </div>
       </div>
 
-      {dialog && <StageDialog item={it} stage={dialog.stage} requestId={data.request.id} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
+      {dialog && <StageDialog doneNote={bf.doneNote} item={it} stage={dialog.stage} requestId={data.request.id} onClose={() => setDialog(null)} onDone={() => { setDialog(null); reload(); }} />}
       <ConfirmDialog open={pbDialog === "signoff"} onClose={() => setPbDialog(null)} tone="success" title={`Sign off “${it.name}”?`} confirmLabel="Sign off"
         body="Confirms the branding was done to your satisfaction. The job is then complete." reason="optional" reasonLabel="Comment (optional)" onConfirm={(n) => decide("signoff", n)} />
       <ConfirmDialog open={pbDialog === "rework"} onClose={() => setPbDialog(null)} title="Request rework" reason="required" reasonLabel="What needs fixing?" confirmLabel="Send to Giraffe"
@@ -144,13 +148,13 @@ function Info({ icon: Icon, label, children }: { icon: React.ElementType; label:
   );
 }
 
-function StageDialog({ item, stage, requestId, onClose, onDone }: { item: RequestItem; stage: Stage; requestId: string; onClose: () => void; onDone: () => void }) {
+function StageDialog({ item, stage, requestId, doneNote, onClose, onDone }: { item: RequestItem; stage: Stage; requestId: string; doneNote: string; onClose: () => void; onDone: () => void }) {
   const { me } = useApp();
   const [note, setNote] = useState("");
   const [date, setDate] = useState(item.scheduled_for ?? "");
   const [photos, setPhotos] = useState<PendingFile[]>([]);
   const [busy, setBusy] = useState(false);
-  const title = stage === "branding_in_progress" ? "Start branding" : stage === "branding_completed" ? "Mark branding complete" : "Set branding date";
+  const title = stage === "branding_in_progress" ? "Start branding / installation" : stage === "branding_completed" ? "Mark as complete" : "Set date";
   const save = async () => {
     setBusy(true);
     const sb = supabaseBrowser();
@@ -174,7 +178,7 @@ function StageDialog({ item, stage, requestId, onClose, onDone }: { item: Reques
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant={stage === "branding_completed" ? "success" : "violet"} loading={busy} onClick={save}>{title}</Button></>}>
       <div className="space-y-4">
         {stage !== "branding_completed" && <Field label="Branding date"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>}
-        <Field label="Notes"><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={stage === "branding_completed" ? "e.g. Full wrap applied, vehicle released to driver" : ""} /></Field>
+        <Field label="Notes"><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={stage === "branding_completed" ? doneNote : ""} /></Field>
         <div>
           <span className="label flex items-center gap-1"><Camera className="h-3.5 w-3.5" />{stage === "branding_completed" ? "Photos of the finished branding" : "Photos"}</span>
           <Dropzone compact accept="image/*" files={photos} onAdd={(f) => setPhotos((l) => [...l, ...toPending(f)])} onRemove={(id) => setPhotos((l) => l.filter((x) => x.id !== id))} />
