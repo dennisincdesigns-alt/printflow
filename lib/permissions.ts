@@ -4,7 +4,8 @@ import type { AppRole, CompanyKind, Profile } from "./types";
 // guard triggers and role checks in every workflow function — this only decides
 // what to show.
 export const can = {
-  createRequest: (r?: AppRole | null) => r === "pb_admin" || r === "pb_requester",
+  createRequest: (r?: AppRole | null) => r === "pb_admin" || r === "pb_requester" || r === "pb_inventory",
+  viewInventory: (r?: AppRole | null) => r === "pb_admin" || r === "pb_inventory",
   manageBrands: (r?: AppRole | null) => r === "pb_admin",
   manageCategories: (r?: AppRole | null) => r === "pb_admin" || r === "gf_admin",
   approveQuotation: (r?: AppRole | null) => r === "pb_admin",
@@ -13,12 +14,12 @@ export const can = {
   uploadProof: (r?: AppRole | null) => r === "gf_admin" || r === "gf_production",
   recordProduction: (r?: AppRole | null) => r === "gf_admin" || r === "gf_production",
   recordDelivery: (r?: AppRole | null) => r === "gf_admin" || r === "gf_production",
-  confirmReceipt: (r: AppRole | null | undefined, isOwner: boolean) => r === "pb_admin" || (r === "pb_requester" && isOwner),
+  confirmReceipt: (r: AppRole | null | undefined, isOwner: boolean) => r === "pb_admin" || ((r === "pb_requester" || r === "pb_inventory") && isOwner),
   uploadInvoice: (r?: AppRole | null) => r === "gf_admin",
   recordPayment: (r?: AppRole | null) => r === "pb_admin" || r === "pb_finance",
   reviewInvoice: (r?: AppRole | null) => r === "pb_admin",
   viewFinance: (r?: AppRole | null) => r === "pb_admin" || r === "pb_finance" || r === "gf_admin",
-  viewQuotations: (r?: AppRole | null) => r === "pb_admin" || r === "pb_finance" || r === "gf_admin" || r === "pb_requester",
+  viewQuotations: (r?: AppRole | null) => r === "pb_admin" || r === "pb_finance" || r === "gf_admin" || r === "pb_requester" || r === "pb_inventory",
   manageTeam: (r?: AppRole | null) => r === "pb_admin" || r === "gf_admin",
   assignProduction: (r?: AppRole | null) => r === "gf_admin",
   holdRequest: (r?: AppRole | null) => r === "pb_admin" || r === "gf_admin",
@@ -40,6 +41,6 @@ export function isGf(p?: Pick<Profile, "role"> | null) {
 }
 
 export const ROLES_BY_COMPANY: Record<CompanyKind, AppRole[]> = {
-  probottlers: ["pb_admin", "pb_requester", "pb_finance"],
+  probottlers: ["pb_admin", "pb_requester", "pb_finance", "pb_inventory"],
   giraffe: ["gf_admin", "gf_production"],
 };

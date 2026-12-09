@@ -64,7 +64,7 @@ function RequestPage({ id }: { id: string }) {
             { value: "overview", label: "Overview" },
             { value: "items", label: "Printing Items", count: data.items.length },
             { value: "artwork", label: "Artwork & Files", count: artwork.length },
-            { value: "quotations", label: "Quotations", hidden: !can.viewQuotations(me.role) || (me.role === "pb_requester" && data.request.requested_by !== me.id) },
+            { value: "quotations", label: "Quotations", hidden: !can.viewQuotations(me.role) || ((me.role === "pb_requester" || me.role === "pb_inventory") && data.request.requested_by !== me.id) },
             { value: "comments", label: "Comments", count: data.overview.unread_count },
             { value: "deliveries", label: "Deliveries", count: data.deliveries.length },
             { value: "invoices", label: "Invoices", hidden: !finance, count: data.invoices.length },

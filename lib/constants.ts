@@ -8,6 +8,7 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   pb_admin: "Probottlers Administrator",
   pb_requester: "Probottlers Requester",
   pb_finance: "Probottlers Finance",
+  pb_inventory: "Probottlers Inventory Manager",
   gf_admin: "Giraffe Administrator",
   gf_production: "Giraffe Production Team",
 };
@@ -175,6 +176,18 @@ const GENERIC_BRANDING: BrandingFields = {
 export function brandingFields(categoryName?: string | null): BrandingFields {
   return (categoryName && BRANDING_FIELDS[categoryName]) || GENERIC_BRANDING;
 }
+
+export const MOVEMENT_LABEL: Record<string, { label: string; tone: "emerald" | "blue" | "amber" | "violet" }> = {
+  opening: { label: "Opening stock", tone: "violet" },
+  received: { label: "Received", tone: "emerald" },
+  distributed: { label: "Distributed", tone: "blue" },
+  adjustment: { label: "Stock count", tone: "amber" },
+};
+export const DESTINATION_TYPES = [
+  { value: "outlet", label: "Outlet / retailer" }, { value: "branch", label: "Probottlers branch" }, { value: "depot", label: "Depot / warehouse" },
+  { value: "event", label: "Event / activation" }, { value: "staff", label: "Staff member / rep" }, { value: "customer", label: "Customer" },
+  { value: "other", label: "Other" },
+];
 
 export const UNITS = ["units", "sheets", "rolls", "sets", "metres", "sqm", "packs", "boxes", "pairs"];
 export const DIM_UNITS = ["mm", "cm", "m"] as const;

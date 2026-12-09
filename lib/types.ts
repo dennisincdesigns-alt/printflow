@@ -1,6 +1,6 @@
 // Domain types mirroring the Supabase schema (supabase/migrations).
 export type CompanyKind = "probottlers" | "giraffe";
-export type AppRole = "pb_admin" | "pb_requester" | "pb_finance" | "gf_admin" | "gf_production";
+export type AppRole = "pb_admin" | "pb_requester" | "pb_finance" | "pb_inventory" | "gf_admin" | "gf_production";
 export type Priority = "urgent" | "high" | "medium" | "low";
 export type Visibility = "shared" | "probottlers_internal" | "giraffe_internal";
 export type RequestStatus =
@@ -61,6 +61,22 @@ export interface RequestItem {
   qty_delivered: number; qty_accepted: number; qty_closed: number; closed_reason: string | null;
   job_type: JobType; vehicle_registration: string | null; vehicle_description: string | null; branding_site: string | null;
   scheduled_for: string | null; signed_off_at: string | null; signed_off_by: string | null; sign_off_note: string | null;
+  inventory_item_id: string | null; track_inventory: boolean;
+}
+
+export interface InventoryItem {
+  id: string; sku: string; name: string; brand_id: string | null; category_id: string | null; uom: string; description: string | null;
+  location: string | null; reorder_level: number; on_hand: number; is_active: boolean; created_at: string; updated_at: string;
+  brand_name: string | null; brand_color: string | null; category_name: string | null; total_received: number; total_distributed: number;
+  last_received_on: string | null; last_distributed_on: string | null; on_order: number; stock_status: "In stock" | "Low stock" | "Out of stock";
+}
+
+export interface StockMovement {
+  id: string; inventory_item_id: string; movement_type: "opening" | "received" | "distributed" | "adjustment"; quantity: number;
+  balance_after: number; request_id: string | null; request_item_id: string | null; distribution_id: string | null; reason: string | null;
+  moved_on: string; recorded_by: string | null; created_at: string; item_name: string; sku: string; uom: string; brand_id: string | null;
+  brand_name: string | null; distribution_number: string | null; distributed_to: string | null; destination_type: string | null;
+  distribution_reference: string | null; request_number: string | null; recorded_by_name: string | null;
 }
 
 export interface Attachment {

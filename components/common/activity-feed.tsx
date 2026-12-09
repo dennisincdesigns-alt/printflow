@@ -32,6 +32,7 @@ export function describe(a: ActivityLog): string {
     case "branding_update": return `updated branding on “${d.item}” → ${label(a.to_status)}${d.note ? ` — ${d.note}` : ""}`;
     case "branding_signed_off": return `signed off branding on “${d.item}”${d.note ? ` — ${d.note}` : ""}`;
     case "branding_rework": return `requested rework on “${d.item}” — ${d.note}`;
+    case "restock_created": return `created a stock reorder (${d.lines} item(s))`;
     case "balance_closed": return `closed the outstanding balance on “${d.item}” — ${d.reason}`;
     case "invoice_uploaded": return `uploaded invoice ${d.number} (${fmtMoney(d.amount, String(d.currency))})${d.exceeds_approved ? " — exceeds approval" : ""}`;
     case "invoice_accepted": return "accepted an invoice";

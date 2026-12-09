@@ -46,7 +46,7 @@ export default function TeamPage() {
         actions={<Button onClick={() => setInviting(true)}><MailPlus className="h-4 w-4" />Invite user</Button>} />
       <Card className="mb-6 p-5">
         <p className="text-sm font-semibold">Role permissions</p>
-        <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {ROLES_BY_COMPANY[company].map((r) => (
             <div key={r} className="rounded-xl bg-muted/50 p-3 text-xs">
               <p className="mb-1 font-semibold">{ROLE_LABEL[r]}</p>
@@ -54,6 +54,7 @@ export default function TeamPage() {
                 pb_admin: "Create and manage requests, approve quotations, confirm deliveries, sign off branding jobs, close balances, view costs, export reports, manage Probottlers users.",
                 pb_requester: "Submit requests and artwork, track progress, view quotations for their own requests, comment and confirm receipt of their own deliveries.",
                 pb_finance: "View consolidated costs and invoices, record payments and allocations, dispute invoices, export financial reports.",
+                pb_inventory: "Manage inventory: stock received from accepted deliveries, record distributions and stock counts, reorder low stock. Places printing orders like a requester.",
                 gf_admin: "Receive requests, enter and revise pricing, submit quotations, assign production, run branding jobs, upload invoices, manage Giraffe users.",
                 gf_production: "View jobs, update production stages and quantities, update branding jobs, report challenges, upload photos, record dispatches. No access to pricing.",
               }[r]}</p>

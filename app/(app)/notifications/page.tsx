@@ -17,6 +17,7 @@ const GROUPS: Record<string, string[]> = {
   branding: ["branding_update", "branding_completed", "branding_signed_off", "branding_rework"],
   production: ["production_update", "production_challenge", "ready_for_dispatch", "delivery_dispatched", "delivery_received"],
   comments: ["comment", "mention"],
+  inventory: ["stock_received", "low_stock"],
   finance: ["new_invoice", "invoice_review", "invoice_accepted", "invoice_rejected", "invoice_dispute", "payment_recorded", "payment_overdue"],
 };
 
@@ -39,7 +40,7 @@ export default function NotificationsPage() {
         actions={<><Button variant="outline" size="sm" onClick={clearRead}><Trash2 className="h-3.5 w-3.5" />Clear read</Button><Button size="sm" onClick={markAll}><CheckCheck className="h-3.5 w-3.5" />Mark all read</Button></>} />
       <Segmented className="mb-4" value={filter} onChange={setFilter} options={[
         { value: "all", label: "All" }, { value: "unread", label: `Unread (${(data ?? []).filter((n) => !n.read_at).length})` }, { value: "requests", label: "Requests" },
-        { value: "quotes", label: "Quotations" }, { value: "branding", label: "Branding" }, { value: "production", label: "Production" }, { value: "comments", label: "Comments" }, { value: "finance", label: "Finance" },
+        { value: "quotes", label: "Quotations" }, { value: "branding", label: "Branding" }, { value: "production", label: "Production" }, { value: "comments", label: "Comments" }, { value: "inventory", label: "Inventory" }, { value: "finance", label: "Finance" },
       ]} />
       {loading ? <Skeleton className="h-96" /> : rows.length === 0 ? <Card><EmptyState icon={Bell} title="Nothing here" body="You're all caught up." /></Card> : (
         <Card className="divide-y">

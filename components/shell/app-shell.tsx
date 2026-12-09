@@ -65,6 +65,10 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () =>
   const pathname = usePathname();
   const items = NAV.filter((n) => n.show(me.role!));
   const groups = [...new Set(items.map((i) => i.group))];
+  // highlight only the most specific matching menu item (e.g. Stock Movements, not also Inventory)
+  const activeHref = items.map((i) => i.href)
+    .filter((h) => pathname === h || (h !== "/dashboard" && pathname.startsWith(h + "/")))
+    .sort((a, b) => b.length - a.length)[0];
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-16 items-center border-b px-5", collapsed && "justify-center px-0")}>
@@ -76,7 +80,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle?: () =>
             {!collapsed && <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">{g}</p>}
             <ul className="space-y-0.5">
               {items.filter((i) => i.group === g).map((item) => {
-                const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
+                const active = item.href === activeHref;
                 const label = item.href === "/my" && company === "giraffe" ? "My Jobs" : item.label;
                 return (
                   <li key={item.href}>

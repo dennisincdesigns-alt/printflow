@@ -10,6 +10,7 @@ import { fmtDate, todayHarare } from "@/lib/format";
 import { requestPath, uploadWithProgress } from "@/lib/storage";
 import type { Attachment, Priority, PrintingRequest, RequestItem } from "@/lib/types";
 import { cn, errorMessage } from "@/lib/utils";
+import { can } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/dialog";
@@ -23,6 +24,7 @@ interface ItemDraft {
   material: string; print_method: string; colour_spec: string; finishing: string; lamination: string;
   installation: string; special_instructions: string;
   vehicle_registration: string; vehicle_description: string; branding_site: string; scheduled_for: string;
+  inventory_item_id: string; track_inventory: boolean;
   artwork: PendingFile[]; references: PendingFile[]; open: boolean;
 }
 
@@ -35,7 +37,7 @@ const blankItem = (brand = ""): ItemDraft => ({
   key: crypto.randomUUID(), name: "", description: "", brand_id: brand, category_id: "", quantity_required: "", uom: "units",
   width: "", height: "", dim_unit: "mm", material: "", print_method: "", colour_spec: "", finishing: "", lamination: "",
   installation: "", special_instructions: "", vehicle_registration: "", vehicle_description: "", branding_site: "", scheduled_for: "",
-  artwork: [], references: [], open: true,
+  inventory_item_id: "", track_inventory: true, artwork: [], references: [], open: true,
 });
 
 const LS_KEY = "printflow:new-request-draft";
@@ -46,6 +48,14 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
   const router = useRouter();
   const { me, brands, categories, people } = useApp();
   const createdId = useRef<string | undefined>(undefined);
+  // inventory roles choose whether a printed item goes into stock and which stock item it tops up
+  const canStock = can.viewInventory(me.role);
+  const [stockItems, setStockItems] = useState<{ id: string; name: string; sku: string; on_hand: number; uom: string }[]>([]);
+  useEffect(() => {
+    if (!canStock) return;
+    supabaseBrowser().from("inventory_items").select("id, name, sku, on_hand, uom").eq("is_active", true).order("name")
+      .then(({ data }) => setStockItems((data ?? []) as typeof stockItems));
+  }, [canStock]);
   const [header, setHeader] = useState<Header>(() => ({
     title: existing?.title ?? "", brand_id: existing?.brand_id ?? "", department: existing?.department ?? "",
     required_by: existing?.required_by ?? "", priority: existing?.priority ?? "medium", campaign: existing?.campaign ?? "",
@@ -59,7 +69,8 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
         dim_unit: i.dim_unit ?? "mm", material: i.material ?? "", print_method: i.print_method ?? "", colour_spec: i.colour_spec ?? "",
         finishing: i.finishing ?? "", lamination: i.lamination ?? "", installation: i.installation ?? "",
         special_instructions: i.special_instructions ?? "", vehicle_registration: i.vehicle_registration ?? "", vehicle_description: i.vehicle_description ?? "",
-        branding_site: i.branding_site ?? "", scheduled_for: i.scheduled_for ?? "", artwork: [], references: [], open: false,
+        branding_site: i.branding_site ?? "", scheduled_for: i.scheduled_for ?? "", inventory_item_id: i.inventory_item_id ?? "",
+        track_inventory: i.track_inventory ?? true, artwork: [], references: [], open: false,
       }))
     : [blankItem()]);
   const [requestFiles, setRequestFiles] = useState<PendingFile[]>([]);
@@ -187,6 +198,7 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
           proof_required: false,
           vehicle_registration: i.vehicle_registration || null, vehicle_description: i.vehicle_description || null,
           branding_site: i.branding_site || null, scheduled_for: i.scheduled_for || null,
+          ...(canStock ? { inventory_item_id: i.inventory_item_id || null, track_inventory: i.track_inventory } : {}),
         };
         let itemId = i.id;
         if (itemId) {
@@ -374,6 +386,17 @@ export function RequestForm({ existing, existingItems = [], existingFiles = [] }
                       <Field label="Lamination" className="md:col-span-2"><Input value={it.lamination} onChange={(e) => setItem(it.key, { lamination: e.target.value })} placeholder="Matt / gloss / none" /></Field>
                       <Field label="Installation requirements" className="md:col-span-2"><Input value={it.installation} onChange={(e) => setItem(it.key, { installation: e.target.value })} /></Field>
                       <Field label="Special instructions" className="md:col-span-6"><Textarea className="min-h-[60px]" value={it.special_instructions} onChange={(e) => setItem(it.key, { special_instructions: e.target.value })} /></Field>
+                      {canStock && (
+                        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 md:col-span-6">
+                          <Checkbox label="Add to inventory when delivered" checked={it.track_inventory} onChange={(e) => setItem(it.key, { track_inventory: e.target.checked })} />
+                          {it.track_inventory && (
+                            <Select className="h-9 max-w-xs flex-1" value={it.inventory_item_id} onChange={(e) => setItem(it.key, { inventory_item_id: e.target.value })}>
+                              <option value="">Stock item: match automatically by name</option>
+                              {stockItems.map((s) => <option key={s.id} value={s.id}>Top up {s.name} ({s.sku} · {s.on_hand} {s.uom})</option>)}
+                            </Select>
+                          )}
+                        </div>
+                      )}
                         </>
                       )}
                       <div className="md:col-span-3">

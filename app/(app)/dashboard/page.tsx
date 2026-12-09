@@ -31,21 +31,24 @@ function last12Months() {
 export default function Dashboard() {
   const { me, company } = useApp();
   const finance = can.viewFinance(me.role);
+  const stock = can.viewInventory(me.role);
   const { data, loading, reload } = useQuery(async () => {
     const sb = supabaseBrowser();
-    const [rows, summary, monthly, activity] = await Promise.all([
+    const [rows, summary, monthly, activity, alerts] = await Promise.all([
       loadOverview(),
       finance ? sb.from("v_finance_summary").select("*") : Promise.resolve({ data: [] }),
       finance ? sb.from("v_monthly_spend").select("*") : Promise.resolve({ data: [] }),
       sb.from("activity_logs").select("*").not("request_id", "is", null).order("created_at", { ascending: false }).limit(12),
+      stock ? sb.from("v_inventory").select("id, name, sku, on_hand, uom, reorder_level, stock_status, on_order").eq("is_active", true).neq("stock_status", "In stock").order("on_hand").limit(8) : Promise.resolve({ data: [] }),
     ]);
     return {
       rows: rows.filter((r) => !r.is_archived || r.status === "completed"),
       summary: (summary.data ?? []) as FinanceSummary[],
       monthly: (monthly.data ?? []) as { month: string; currency: string; brand_name: string; approved: number }[],
       activity: (activity.data ?? []) as ActivityLog[],
+      alerts: (alerts.data ?? []) as { id: string; name: string; sku: string; on_hand: number; uom: string; reorder_level: number; stock_status: string; on_order: number }[],
     };
-  }, [finance]);
+  }, [finance, stock]);
   useRealtime("dashboard", [{ table: "printing_requests" }, { table: "quotations" }, { table: "invoices" }], () => reload());
 
   const rows = data?.rows ?? [];
@@ -167,6 +170,22 @@ export default function Dashboard() {
           </Card>
         )}
       </div>
+
+      {stock && (
+        <Card>
+          <CardHeader title="Stock alerts" subtitle="Items at or below their reorder level" action={<Link href="/inventory" className="text-xs text-electric">Inventory</Link>} />
+          {(data?.alerts ?? []).length === 0 ? <EmptyState title="All stock above reorder levels" /> : (
+            <div className="grid divide-y sm:grid-cols-2 sm:divide-y-0">
+              {data!.alerts.map((a) => (
+                <Link key={a.id} href={`/inventory/${a.id}`} className="flex items-center justify-between gap-3 border-b px-5 py-3 hover:bg-muted/40">
+                  <div className="min-w-0"><p className="truncate text-sm font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.sku}{Number(a.on_order) ? ` · ${fmtNum(a.on_order)} on order` : ""}</p></div>
+                  <span className={`shrink-0 text-sm font-semibold tabular-nums ${a.stock_status === "Out of stock" ? "text-urgent" : "text-warning"}`}>{fmtNum(a.on_hand)} {a.uom}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card>

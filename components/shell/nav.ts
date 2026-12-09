@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, CalendarDays, ClipboardList, FileSpreadsheet, KanbanSquare, LayoutDashboard,
+  ArrowLeftRight, Boxes, BarChart3, Bell, CalendarDays, ClipboardList, FileSpreadsheet, KanbanSquare, LayoutDashboard,
   Receipt, Settings, Tags, Truck, UserRound, Users, Wallet,
 } from "lucide-react";
 import { can } from "@/lib/permissions";
@@ -17,6 +17,8 @@ export const NAV: NavItem[] = [
   { href: "/deliveries", label: "Deliveries", icon: Truck, show: () => true, group: "Workflow" },
   { href: "/cost-sheet", label: "Consolidated Cost Sheet", icon: FileSpreadsheet, show: (r) => can.viewFinance(r), group: "Finance" },
   { href: "/invoices", label: "Invoices & Payments", icon: Wallet, show: (r) => can.viewFinance(r), group: "Finance" },
+  { href: "/inventory", label: "Inventory", icon: Boxes, show: (r) => can.viewInventory(r), group: "Inventory" },
+  { href: "/inventory/movements", label: "Stock Movements", icon: ArrowLeftRight, show: (r) => can.viewInventory(r), group: "Inventory" },
   { href: "/brands", label: "Brands", icon: Tags, show: () => true, group: "Insights" },
   { href: "/reports", label: "Reports & Analytics", icon: BarChart3, show: () => true, group: "Insights" },
   { href: "/team", label: "Team", icon: Users, show: (r) => can.manageTeam(r), group: "Admin" },

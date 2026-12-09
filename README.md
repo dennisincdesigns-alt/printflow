@@ -22,7 +22,7 @@ PrintFlow is the printing request, production tracking and cost management platf
 
 ### Feature map (follows the brief)
 
-- **Roles:** Probottlers Administrator, Requester and Finance; Giraffe Administrator and Production Team. Each role sees only the navigation it can use, and the **database** enforces every permission (see §6).
+- **Roles:** Probottlers Administrator, Requester, Finance and **Inventory Manager**; Giraffe Administrator and Production Team. Each role sees only the navigation it can use, and the **database** enforces every permission (see §6).
 - **Requests:** a multi-section form with unlimited items and full print specifications. You can drag and drop artwork and reference files (with upload progress), bulk-paste items from Excel, save drafts (also auto-saved in the browser), use recurring templates, or duplicate earlier requests. IDs follow `PR-2026-0001` and restart each year (Africa/Harare time).
 - **Quotations:** Giraffe enters an itemised quotation (unit cost, discount, tax per line, plus transport, installation, setup, finishing and other charges). Totals are calculated by the database. Probottlers can approve, partially approve line by line, reject, or request a revision. Approved prices are **locked**, and any later change creates a new version that needs approval. You can compare versions and attach the official PDF.
 - **Two kinds of items**, decided by the category:
@@ -34,6 +34,13 @@ PrintFlow is the printing request, production tracking and cost management platf
 - **Deliveries:** multiple partial deliveries per request, each with a delivery note, photos, and accepted, damaged and missing quantities on receipt.
 - **Invoices and payments:** an invoice that would push the total above the approved amount is flagged for review automatically. Partial and multi-invoice payment allocation, disputes, and void with reason are supported. Payments can never be edited.
 - **Consolidated Cost Sheet:** built only from linked records (approved quotation version → lines → invoices → payments). It has filters, grouping with subtotals and **grand totals per currency**, and exports to Excel (detailed sheet plus a brand summary sheet), PDF, CSV and print.
+- **Inventory (Probottlers Admins and Inventory Managers only):**
+  - Accepted delivery quantities go into stock **automatically** when receipt is confirmed. Damaged or missing units don't.
+  - Each printed item can be marked "add to inventory" or not, and can top up a chosen stock item. If no stock item is chosen, it matches by name.
+  - The Inventory Manager records **distributions** (where the stock went, several items at once) and **stock counts**, and sees what's left.
+  - Low-stock alerts are sent at the reorder level, and **Reorder** creates a draft printing request linked to the same stock items.
+  - There's a full stock ledger with running balances, plus Excel and CSV exports.
+  - The Inventory Manager can also place printing orders like a requester.
 - **Dashboard, Kanban** (permission-checked drag and drop), **Calendar** (day, week and month), **Reports** (production and financial, with exports), **Brands**, **Team**, **Notifications** (in-app, with an optional daily email digest), **Audit trail**, light and dark mode, and responsive layouts.
 
 ---
@@ -50,6 +57,10 @@ If PrintFlow is already live, **don't** run the fresh-install files. In the SQL 
 1. `supabase/sql-editor/UPDATE_step1_new_statuses.sql`
 2. `supabase/sql-editor/UPDATE_step2_simplified_workflow.sql`
 3. `supabase/sql-editor/UPDATE_step3_billboards_signage.sql` (makes Billboards and Signage branding jobs; safe to run again)
+4. `supabase/sql-editor/UPDATE_step4_inventory_role.sql` (adds the Inventory Manager role; run on its own)
+5. `supabase/sql-editor/UPDATE_step5_inventory.sql` (inventory tables and automation; safe to run again)
+
+Inventory starts empty. Deliveries accepted from then on add stock automatically. Add stock you already hold with **Inventory → Add stock item** (opening stock).
 
 This keeps all existing data and:
 - releases anything that was waiting for a print proof
@@ -163,10 +174,11 @@ The sheet has one row per **approved line of the live approved quotation version
 
 ## 7. Tests
 
-`supabase/tests` contains about 240 assertions run against a real PostgreSQL 15+/16 instance, on a fresh install and on an upgrade of a database that already holds v1 data. They cover:
+`supabase/tests` contains about 300 assertions run against a real PostgreSQL 15+/16 instance, on a fresh install and on an upgrade of a database that already holds v1 data. They cover:
 
 - the full workflow across separate Probottlers and Giraffe accounts
 - revised quotations, partial approval and partial deliveries
+- inventory: automatic stock-in on acceptance (once per delivery line), distributions that can't exceed stock, stock counts, reorders feeding the same item, and access limited to admins and inventory managers
 - branding jobs: no quantities, Ready for Branding → in progress → completed → sign-off or rework, mixed print + branding requests, Kanban moves
 - formal balance closure and overdue requests
 - partial and over-invoicing, partial payments, and multiple currencies
