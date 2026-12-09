@@ -9,6 +9,7 @@ echo "=== 1. Fresh install: all migrations"
 PSQL printflow_test tests/workflow_test.sql
 PSQL printflow_test tests/ui_paths_test.sql
 PSQL printflow_test tests/branding_test.sql
+PSQL printflow_test tests/inventory_test.sql
 
 echo "=== 2. Upgrade: v1 database with live data, then 0006 + 0007"
 su postgres -c "dropdb --if-exists printflow_upgrade && createdb printflow_upgrade"
@@ -17,7 +18,8 @@ PSQL printflow_upgrade tests/legacy_v1_workflow.sql
 # a Signage item already in production before the update
 su postgres -c "psql -q -d printflow_upgrade -c \"select 1\"" >/dev/null
 PSQL printflow_upgrade tests/legacy_signage.sql
-for f in migrations/20261203*.sql; do PSQL printflow_upgrade $f; done
+for f in migrations/20261203*.sql migrations/20261209*.sql; do PSQL printflow_upgrade $f; done
 PSQL printflow_upgrade migrations/20261203000008_billboards_signage.sql
 PSQL printflow_upgrade tests/upgrade_check.sql
 PSQL printflow_upgrade tests/branding_test.sql
+PSQL printflow_upgrade tests/inventory_test.sql

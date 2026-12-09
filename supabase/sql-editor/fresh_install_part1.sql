@@ -2584,3 +2584,10 @@ on conflict (name) do nothing;
 alter type request_status add value if not exists 'ready_for_branding'   after 'ready_for_production';
 alter type request_status add value if not exists 'branding_in_progress' after 'printing_in_progress';
 alter type request_status add value if not exists 'branding_completed'   after 'delivered';
+
+-- ===== migrations/20261209000009_inventory_role.sql =====
+-- =====================================================================
+-- PrintFlow 0009: Inventory Manager role (Probottlers).
+-- Run on its own BEFORE 0010 (new enum values must be committed first).
+-- =====================================================================
+alter type app_role add value if not exists 'pb_inventory' after 'pb_finance';
